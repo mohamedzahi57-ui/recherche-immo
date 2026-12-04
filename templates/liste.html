@@ -10,12 +10,13 @@
 {% macro options_communes(valeur) -%}
   <option value="">Toutes</option>
   {% if quartiers %}<optgroup label="Luxembourg-ville : quartiers" data-pays="LU">
+    <option value="c:luxembourg" {{ 'selected' if valeur == 'c:luxembourg' }}>Luxembourg-ville – tous les quartiers</option>
     {% for q in quartiers %}<option value="q:{{ q|lower }}" {{ 'selected' if valeur == 'q:' ~ q|lower }}>Luxembourg – {{ q }}</option>{% endfor %}
   </optgroup>{% endif %}
   {% for pays, nom_pays in [('LU', 'Luxembourg'), ('FR', 'France'), ('BE', 'Belgique'), ('', 'Pays inconnu')] %}
   {% set groupe = communes|selectattr('pays', 'equalto', pays)|list %}
   {% if groupe %}<optgroup label="{{ nom_pays }}" data-pays="{{ pays }}">
-    {% for c in groupe %}<option value="c:{{ c.commune|lower }}" {{ 'selected' if valeur == 'c:' ~ c.commune|lower }}>{{ c.commune }}</option>{% endfor %}
+    {% for c in groupe if not (quartiers and c.commune|lower == 'luxembourg') %}<option value="c:{{ c.commune|lower }}" {{ 'selected' if valeur == 'c:' ~ c.commune|lower }}>{{ c.commune }}</option>{% endfor %}
   </optgroup>{% endif %}
   {% endfor %}
 {%- endmacro %}
