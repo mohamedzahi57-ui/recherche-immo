@@ -273,3 +273,21 @@ def test_lot_collecte_par_email(monkeypatch, tmp_path):
     assert importeur.importer_collecte_email(conn, m["text"], dict(P)) == 1
     assert conn.execute("SELECT source FROM annonces").fetchone()[0] == "Leboncoin"
     conn.close()
+
+
+def test_alertes_pap_et_notaires():
+    from immo import parametres
+    html = """
+    <table><tr><td><a href="https://www.pap.fr/annonces/maison-metzervisse-57940-r465701249?utm_source=alerte">
+      Maison 5 pièces, 3 chambres, 120 m² Metzervisse (57940) 289 000 €</a></td></tr>
+    <tr><td><a href="https://www.immobilier.notaires.fr/fr/annonce-immo/vente/maison/thionville-57/1731191">
+      Maison 4 chambres 140 m² Thionville 57100 315 000 €</a></td></tr></table>"""
+    res = {a["source"]: a for a in extraction.extraire_annonces({"html": html, "text": "", "subject": "alerte"})}
+    assert res["PAP"]["id_externe"] == "r465701249"
+    assert res["PAP"]["prix"] == 289000
+    assert res["Notaires"]["id_externe"] == "1731191"
+    assert res["Notaires"]["prix"] == 315000
+    domaines = parametres.DEFAUTS["expediteurs_alertes"]
+    from immo import boite_mail
+    assert boite_mail.expediteur_autorise("PAP <alerte@pap.fr>", domaines)
+    assert boite_mail.expediteur_autorise("Notaires <noreply@immobilier.notaires.fr>", domaines)

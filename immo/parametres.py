@@ -64,7 +64,7 @@ DEFINITIONS = [
     ("import_intervalle_heures", 2, "Intervalle entre deux imports (heures)", "Import", "int", ""),
     ("import_jours_historique", 30, "Au premier import, remonter de N jours", "Import", "int", ""),
     ("expediteurs_alertes",
-     "athome.lu,immotop.lu,wortimmo.lu,seloger.com,leboncoin.fr,bienici.com,logic-immo.com,immoweb.be,zimmo.be",
+     "athome.lu,immotop.lu,wortimmo.lu,seloger.com,leboncoin.fr,bienici.com,logic-immo.com,pap.fr,notaires.fr,immoweb.be,zimmo.be",
      "Domaines des expéditeurs d'alertes", "Import", "text",
      "Seuls les e-mails venant de ces domaines sont lus."),
     # --- Pondération du score (total conseillé = 100)
@@ -105,6 +105,12 @@ def lire(conn):
                 p[row["cle"]] = json.loads(row["valeur"])
             except (ValueError, TypeError):
                 pass
+    # Sites ajoutés après coup : on les ajoute aussi à une liste déjà enregistrée
+    domaines = [d.strip() for d in str(p.get("expediteurs_alertes", "")).split(",") if d.strip()]
+    for d in ("pap.fr", "notaires.fr"):
+        if d not in domaines:
+            domaines.append(d)
+    p["expediteurs_alertes"] = ",".join(domaines)
     return p
 
 

@@ -32,13 +32,17 @@ MOTIFS_ANNONCES = [
     ("Leboncoin", re.compile(r"leboncoin\.fr/(?:ad/)?\w+/(\d{6,})", re.I)),
     ("Bien'ici", re.compile(r"bienici\.com/annonce/[\w-]*?([\w-]*\d{5,}[\w-]*)", re.I)),
     ("Logic-Immo", re.compile(r"logic-immo\.com/.*?(\d{6,})", re.I)),
+    # PAP (particuliers, sans frais d'agence) : ".../annonces/maison-metz-57000-r463700207"
+    ("PAP", re.compile(r"pap\.fr/annonces/[\w-]*?-(r\d{6,})", re.I)),
+    # Notaires : "immobilier.notaires.fr/fr/annonce-immo/vente/maison/caen-14/1731191"
+    ("Notaires", re.compile(r"immobilier\.notaires\.fr/(?:\w+/)?annonce-immo/(?:[\w-]+/)*?(\d{6,})", re.I)),
     ("Immoweb", re.compile(r"immoweb\.be/.*?/(\d{6,})", re.I)),
     ("Zimmo", re.compile(r"zimmo\.be/.*?/([A-Z0-9]{5,})", re.I)),
 ]
 
 RE_PRIX = re.compile(
     r"(?:€|EUR)\s*(\d{1,3}(?:[ .,'  ]\d{3})+|\d{5,7})"
-    r"|(\d{1,3}(?:[ .,'  ]\d{3})+|\d{5,7})\s*(?:€|EUR|euros?)(?!\s*/\s*m)",
+    r"|(?<!\d)(\d{1,3}(?:[ .,'  ]\d{3})+|\d{5,7})\s*(?:€|EUR|euros?)(?!\s*/\s*m)",
     re.I,
 )
 # "120 m²", "120m2" ou "120 m 2" (atHome écrit le 2 en exposant, séparé par un espace)
@@ -93,7 +97,8 @@ def deballer_url(url):
             continue
         # URL encodée au milieu du chemin
         m = re.search(r"https?://[^\s\"'<>]+", dec[8:])
-        if m and any(k in m.group(0) for k in ("athome", "immotop", "wortimmo", "seloger", "immoweb", "leboncoin")):
+        if m and any(k in m.group(0) for k in ("athome", "immotop", "wortimmo", "seloger", "immoweb", "leboncoin",
+                                                 "pap.fr", "notaires.fr")):
             url = m.group(0)
             continue
         return dec
