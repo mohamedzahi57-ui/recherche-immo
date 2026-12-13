@@ -2,11 +2,11 @@
 {% block titre %}{{ b.titre }}{% endblock %}
 {% block contenu %}
 <a class="retour" href="{{ url_for('liste') }}">← Retour aux annonces</a>
-{% set icones = {'maison': '🏡', 'appartement': '🏢', 'terrain': '🌳'} %}
+{% from '_icone_bien.html' import icone_bien %}
 <div class="entete-fiche">
   <div class="photo">
     {% if b.photo %}<img src="{{ b.photo }}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}
-    <span class="sans-photo" aria-hidden="true">{{ icones.get(b.type_bien, '🏠') }}</span>
+    {{ icone_bien(b.type_bien) }}
     {% if b.prefabrique and b.type_bien != 'terrain' %}<span class="ruban">Préfabriquée</span>{% endif %}
   </div>
   <div class="infos-cles">

@@ -1,0 +1,21 @@
+{# Dessin au trait affiché quand l'annonce n'a pas de photo (remplace les emojis). #}
+{% macro icone_bien(type_bien) -%}
+<span class="sans-photo" aria-hidden="true">
+  <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+  {%- if type_bien == 'terrain' %}
+    <path d="M8 46 L24 34 L56 38 L44 54 Z"/>
+    <path d="M24 34 V24 M24 24 L32 27 L24 30"/>
+    <path d="M8 46 v-3 M56 38 v-3 M44 54 v-3"/>
+  {%- elif type_bien == 'appartement' %}
+    <rect x="16" y="10" width="32" height="44" rx="2"/>
+    <path d="M23 18h5M36 18h5M23 27h5M36 27h5M23 36h5M36 36h5"/>
+    <path d="M28 54v-9h8v9"/>
+  {%- else %}
+    <path d="M10 30 L32 12 L54 30"/>
+    <path d="M16 26 V52 H48 V26"/>
+    <path d="M27 52 V40 H37 V52"/>
+  {%- endif %}
+  </svg>
+  <small>Pas de photo</small>
+</span>
+{%- endmacro %}

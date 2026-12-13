@@ -142,13 +142,13 @@
 {% set message_prefab = "Aucune maison préfabriquée parmi les annonces reçues pour l'instant. L'appli les repère dès qu'une annonce cite « ossature bois », « préfabriquée », « modulaire » ou un constructeur (WeberHaus, Hanse Haus, Bien-Zenker…). En attendant, les terrains et les constructeurs ci-dessus permettent de faire construire." %}
 {% if statique %}<p class="vide" id="vide-js" data-prefab="{{ message_prefab }}" hidden></p>
 {% elif not biens and nb_total %}<p class="vide">{% if f.get('type') == 'prefab' %}{{ message_prefab }}{% else %}Aucun bien ne correspond à ces filtres. Élargissez le budget ou la commune, ou <a href="{{ url_for('liste') }}">effacez les filtres</a>.{% endif %}</p>{% endif %}
-{% set icones = {'maison': '🏡', 'appartement': '🏢', 'terrain': '🌳'} %}
+{% from '_icone_bien.html' import icone_bien %}
 <div class="annonces">
 {% for b in biens %}
   <a class="annonce {{ 'hors' if b.hors_criteres }}" href="{{ url_for('fiche', bien_id=b.id) }}"{% if statique %} data-score="{{ b.score or 0 }}" data-date="{{ (b.date_ajout or '')|replace('-', '')|replace(' ', '')|replace(':', '') }}" data-commune="{{ (b.commune or '')|lower }}" data-quartier="{{ (b.quartier or '')|lower }}" data-type="{{ b.type_bien or '' }}" data-prefab="{{ 1 if b.prefabrique and b.type_bien != 'terrain' else 0 }}" data-pays="{{ b.pays or '' }}" data-prix="{{ b.prix or '' }}" data-surface="{{ b.surface or '' }}" data-prix_m2="{{ b.prix_m2 or '' }}" data-chambres="{{ b.chambres if b.chambres is not none else '' }}" data-voiture="{{ b.trajet_voiture_min or '' }}" data-transports="{{ b.trajet_tc_min or '' }}" data-cout="{{ b.cout_total or '' }}" data-hors="{{ 1 if b.hors_criteres else 0 }}" data-ancienne="{{ 1 if b is ancienne(seuil_ancien) else 0 }}"{% if b.hors_criteres or b is ancienne(seuil_ancien) %} hidden{% endif %}{% endif %}>
     <div class="photo">
       {% if b.photo %}<img src="{{ b.photo }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}
-      <span class="sans-photo" aria-hidden="true">{{ icones.get(b.type_bien, '🏠') }}</span>
+      {{ icone_bien(b.type_bien) }}
       <span class="note s{{ ((b.score or 0)//20)|int }}" title="Score de pertinence sur 100">{{ b.score|int if b.score is not none else '?' }}</span>
       {% if b.prefabrique and b.type_bien != 'terrain' %}<span class="ruban">Préfabriquée</span>{% elif b.neuf %}<span class="ruban">Neuf</span>{% endif %}
     </div>
