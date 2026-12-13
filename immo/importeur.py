@@ -10,7 +10,7 @@ from .db import connecter, journaliser, maintenant
 
 CHAMPS_ANNONCE = ["titre", "prix", "surface", "commune", "code_postal", "pays", "type_bien", "etage",
                   "chambres", "garage", "parking", "terrasse", "neuf", "travaux", "plain_pied", "prefabrique",
-                  "rez_de_chaussee"]
+                  "rez_de_chaussee", "photo"]
 
 _verrou_import = threading.Lock()
 
@@ -186,10 +186,12 @@ def ajouter_manuellement(conn, texte, url, p, origine="formulaire"):
     return res, bien_id
 
 
-def traiter_messages(conn, messages, p, demo=False):
+def traiter_messages(conn, messages, p, demo=False, photos_a_completer=False):
     stats = {"emails": 0, "nouveaux": 0, "doublons": 0, "ignores": 0}
     for m in messages:
         if conn.execute("SELECT 1 FROM emails_traites WHERE message_id = ?", (m["id"],)).fetchone():
+            if photos_a_completer and m.get("html"):
+                completer_photos(conn, m)
             continue
         if retraits.est_email_retrait(m):
             texte = m.get("text") or extraction.BeautifulSoup(m.get("html") or "", "html.parser").get_text("\n")
@@ -237,6 +239,45 @@ def traiter_messages(conn, messages, p, demo=False):
             os.makedirs(dossier, exist_ok=True)
             shutil.move(m["chemin"], os.path.join(dossier, os.path.basename(m["chemin"])))
     return stats
+
+
+def completer_photos(conn, m):
+    """E-mail déjà importé : on récupère seulement les photos des biens qui n'en ont pas."""
+    try:
+        annonces = extraction.extraire_annonces(m)
+    except Exception:
+        return
+    for a in annonces:
+        if a.get("photo"):
+            conn.execute("UPDATE biens SET photo = ? WHERE photo IS NULL AND id IN "
+                         "(SELECT bien_id FROM annonces WHERE source = ? AND id_externe = ?)",
+                         (a["photo"], a["source"], a["id_externe"]))
+    conn.commit()
+
+
+def reperer_prefabriquees(conn):
+    """Une seule fois (puis à chaque nouvelle version de la liste de mots-clés) : relit le texte
+    des annonces déjà reçues pour repérer les maisons préfabriquées / ossature bois."""
+    version = "3"
+    deja = conn.execute("SELECT valeur FROM parametres WHERE cle = '_prefab_version'").fetchone()
+    if deja and deja["valeur"] == version:
+        return 0
+    nb = 0
+    for b in conn.execute("SELECT b.id, b.titre, b.description, b.type_bien, "
+                          "group_concat(a.texte_brut, ' ') textes FROM biens b "
+                          "LEFT JOIN annonces a ON a.bien_id = b.id GROUP BY b.id").fetchall():
+        if b["type_bien"] == "terrain":
+            continue
+        texte = " ".join(x or "" for x in (b["titre"], b["description"], b["textes"]))
+        if extraction.est_prefabrique(texte):
+            conn.execute("UPDATE biens SET prefabrique = 1, type_bien = coalesce(type_bien, 'maison') "
+                         "WHERE id = ?", (b["id"],))
+            nb += 1
+    conn.execute("INSERT OR REPLACE INTO parametres(cle, valeur) VALUES ('_prefab_version', ?)", (version,))
+    conn.commit()
+    if nb:
+        journaliser(conn, f"{nb} maison(s) préfabriquée(s) / ossature bois repérée(s) dans les annonces reçues.")
+    return nb
 
 
 def _relire_alertes_immotop(conn):
@@ -325,6 +366,11 @@ def importer(demo_dossier=None):
             a_relire = _relire_alertes_immotop(conn)
             if a_relire:
                 depuis = min(depuis, boite_mail.date_depart(a_relire, 0))
+            # Une seule fois : relire les e-mails des 30 derniers jours pour récupérer les photos
+            photos_a_completer = not conn.execute(
+                "SELECT 1 FROM parametres WHERE cle = '_photos_v1'").fetchone()
+            if photos_a_completer:
+                depuis = min(depuis, boite_mail.date_depart(None, 30))
 
             messages = []
             if demo_dossier:
@@ -342,8 +388,13 @@ def importer(demo_dossier=None):
                     except Exception as e:
                         journaliser(conn, f"IMAP : {e}", "erreur")
 
-            stats = traiter_messages(conn, messages, p, demo=bool(demo_dossier))
+            stats = traiter_messages(conn, messages, p, demo=bool(demo_dossier),
+                                     photos_a_completer=photos_a_completer)
+            if photos_a_completer and not demo_dossier and messages:
+                conn.execute("INSERT OR REPLACE INTO parametres(cle, valeur) VALUES ('_photos_v1', 'true')")
+                conn.commit()
             corriger_communes(conn)
+            reperer_prefabriquees(conn)
 
             # Enrichissement des biens incomplets (position / trajets manquants)
             a_enrichir = conn.execute(

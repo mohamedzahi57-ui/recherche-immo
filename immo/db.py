@@ -128,13 +128,15 @@ def initialiser():
         colonnes = {r[1] for r in conn.execute("PRAGMA table_info(biens)")}
         if "prefabrique" not in colonnes:
             conn.execute("ALTER TABLE biens ADD COLUMN prefabrique INTEGER")
-        for nom, sql in (("quartier", "TEXT"), ("date_retrait", "TEXT")):
+        for nom, sql in (("quartier", "TEXT"), ("date_retrait", "TEXT"), ("photo", "TEXT")):
             if nom not in colonnes:
                 conn.execute(f"ALTER TABLE biens ADD COLUMN {nom} {sql}")
         colonnes = {r[1] for r in conn.execute("PRAGMA table_info(annonces)")}
         for nom, sql in (("verifie_le", "TEXT"), ("retiree", "INTEGER DEFAULT 0")):
             if nom not in colonnes:
                 conn.execute(f"ALTER TABLE annonces ADD COLUMN {nom} {sql}")
+        # Sans cet index, chaque liste relisait toutes les annonces pour chaque bien (très lent)
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_annonces_bien ON annonces(bien_id)")
 
 
 def maintenant():

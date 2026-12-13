@@ -291,3 +291,17 @@ def test_alertes_pap_et_notaires():
     from immo import boite_mail
     assert boite_mail.expediteur_autorise("PAP <alerte@pap.fr>", domaines)
     assert boite_mail.expediteur_autorise("Notaires <noreply@immobilier.notaires.fr>", domaines)
+
+
+def test_prefabriquee_et_photo():
+    from immo import extraction
+    assert extraction.est_prefabrique("Belle maison ossature bois de 2019, 120 m²")
+    assert extraction.est_prefabrique("Einfamilienhaus WeberHaus, Baujahr 2015")
+    assert extraction.est_prefabrique("Maison Hanse Haus clé en main")
+    assert not extraction.est_prefabrique("Maison en pierre avec poutres en bois, 3 chambres")
+    html = ('<table><tr><td><a href="https://www.pap.fr/annonces/maison-hagondange-57300-r465701250">'
+            '<img src="https://cdn.pap.fr/logo.png" width="40"><img src="https://cdn.pap.fr/photos/abc.jpg" width="300"></a>'
+            '<p>Maison ossature bois 110 m² Hagondange 57300 289 000 €</p></td></tr></table>')
+    annonces = extraction.extraire_annonces({"html": html, "text": "", "subject": "alerte"})
+    assert annonces[0]["photo"] == "https://cdn.pap.fr/photos/abc.jpg"
+    assert annonces[0]["prefabrique"] == 1

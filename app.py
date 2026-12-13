@@ -144,14 +144,15 @@ def liste():
         conditions.append("garage = 1")
     elif f.get("garage") == "garage_ou_parking":
         conditions.append("(garage = 1 OR parking = 1)")
-    if f.get("type") == "prefab":  # maison préfabriquée, ou terrain pour en poser une
-        conditions.append("(type_bien = 'terrain' OR prefabrique = 1)")
+    if f.get("type") == "prefab":  # maison préfabriquée / ossature bois déjà construite
+        conditions.append("(prefabrique = 1 AND COALESCE(type_bien, '') != 'terrain')")
     elif f.get("type"):
         conditions.append("type_bien = ?")
         valeurs.append(f["type"])
 
     tri = TRIS.get(f.get("tri", "score"), "score")
-    ordre = "ASC" if f.get("ordre") == "asc" else "DESC"
+    croissant = f.get("tri", "score") in ("prix", "prix_m2", "voiture", "transports", "cout", "commune")
+    ordre = "ASC" if f.get("ordre", "asc" if croissant else "desc") == "asc" else "DESC"
     where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
     with db.connecter() as conn:
         biens = conn.execute(

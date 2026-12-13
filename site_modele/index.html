@@ -65,13 +65,13 @@ function majCommunes() {
 }
 
 function appliquerFiltres() {
-  const tb = document.querySelector("#app .tableau tbody");
+  const tb = document.querySelector("#app .annonces");
   if (!tb) return;
   majCommunes();
   const f = FILTRES, n = k => nombre(f[k]);
   const commune = (f.commune || "").trim().toLowerCase();
   let vus = 0;
-  for (const tr of tb.rows) {
+  for (const tr of tb.children) {
     const d = tr.dataset, prix = nombre(d.prix), m2 = nombre(d.surface);
     const ok = (f.tous || d.hors === "0") && (f.anciennes || d.ancienne !== "1")
       && (n("score_min") == null || +d.score >= n("score_min"))
@@ -88,17 +88,24 @@ function appliquerFiltres() {
     if (ok) vus++;
   }
   const k = document.getElementById("constructeurs");
-  if (k) k.hidden = f.type !== "prefab";
+  if (k) k.hidden = f.type !== "prefab" && f.type !== "terrain";
+  document.querySelectorAll("#app [data-type-puce]").forEach(r => { r.checked = r.value === (f.type || ""); });
   const c = document.getElementById("compteur-js");
   if (c) c.textContent = vus;
+  const vide = document.getElementById("vide-js");
+  if (vide) {
+    vide.hidden = vus > 0;
+    vide.textContent = f.type === "prefab" ? vide.dataset.prefab
+      : "Aucun bien ne correspond à ces filtres. Élargissez le budget ou la commune, ou effacez les filtres.";
+  }
   try { localStorage.setItem("immo_filtres", JSON.stringify(FILTRES)); } catch (e) {}
 }
 
 function trier() {
-  const tb = document.querySelector("#app .tableau tbody");
+  const tb = document.querySelector("#app .annonces");
   if (!tb) return;
   const cle = TRI.cle, texte = cle === "commune";
-  const lignes = [...tb.rows].sort((a, b) => {
+  const lignes = [...tb.children].sort((a, b) => {
     const x = texte ? a.dataset[cle] : nombre(a.dataset[cle]);
     const y = texte ? b.dataset[cle] : nombre(b.dataset[cle]);
     if (x == null || x === "") return 1;       // valeurs inconnues en fin de liste
@@ -138,12 +145,17 @@ function brancherListe() {
       appliquerFiltres();
     });
   }
+  // puces « type de bien » : elles remplissent le champ caché data-f="type"
+  for (const r of panneau.querySelectorAll("[data-type-puce]")) {
+    r.addEventListener("change", () => { FILTRES.type = r.value; brancherValeurs(panneau); appliquerFiltres(); });
+  }
   brancherValeurs(panneau);
   // ancienne recherche tapée à la main (avant le menu déroulant) : on l'oublie
   const menu = panneau.querySelector('[data-f="commune"]');
   if (menu && FILTRES.commune && menu.value !== FILTRES.commune) { FILTRES.commune = ""; menu.value = ""; }
   if (FILTRES.tri) { const [cle, desc] = FILTRES.tri.split("|"); TRI = { cle, desc: desc === "1" }; }
-  if (Object.entries(FILTRES).some(([k, v]) => v && k !== "tri")) panneau.open = true;
+  const plus = panneau.querySelector("details.plus");
+  if (plus && ["prix_min", "m2_min", "m2_max", "score_min", "tous", "anciennes"].some(k => FILTRES[k])) plus.open = true;
   if (TRI.cle !== "score" || !TRI.desc) trier();
   appliquerFiltres();
 }

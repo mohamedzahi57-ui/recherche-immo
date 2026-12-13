@@ -1,14 +1,7 @@
 {% extends "base.html" %}
 {% block contenu %}
-{% macro lien_tri(cle, libelle) -%}
-  {%- if statique -%}<a href="#" data-tri="{{ cle }}" class="{{ 'trie' if cle == 'score' }}">{{ libelle }}{% if cle == 'score' %} ▼{% endif %}</a>{%- else -%}
-  {%- set args = dict(f) -%}
-  {%- set _ = args.update({'tri': cle, 'ordre': ('asc' if (tri == cle and ordre == 'desc') else 'desc')}) -%}
-  <a href="{{ url_for('liste', **args) }}" class="{{ 'trie' if tri == cle }}">{{ libelle }}{% if tri == cle %} {{ '▲' if ordre == 'asc' else '▼' }}{% endif %}</a>{%- endif -%}
-{%- endmacro %}
-
 {% macro options_communes(valeur) -%}
-  <option value="">Toutes</option>
+  <option value="">Toutes les communes</option>
   {% if quartiers %}<optgroup label="Luxembourg-ville : quartiers" data-pays="LU">
     <option value="c:luxembourg" {{ 'selected' if valeur == 'c:luxembourg' }}>Luxembourg-ville – tous les quartiers</option>
     {% for q in quartiers %}<option value="q:{{ q|lower }}" {{ 'selected' if valeur == 'q:' ~ q|lower }}>Luxembourg – {{ q }}</option>{% endfor %}
@@ -21,101 +14,104 @@
   {% endfor %}
 {%- endmacro %}
 
+{% set types = [('', 'Tous les biens'), ('maison', 'Maisons'), ('appartement', 'Appartements'), ('prefab', 'Maisons préfabriquées'), ('terrain', 'Terrains')] %}
+
 {% if statique %}
-{# Version en ligne (consultation) : pas de formulaire, seulement les deux vues et le tri par colonne #}
-<details class="filtres" id="filtres-js">
-  <summary>Filtres</summary>
-  <div class="grille">
-    <label>Score min <input data-f="score_min" inputmode="numeric" placeholder="ex. 50"></label>
-    <label>Commune ou quartier <select data-f="commune">{{ options_communes('') }}</select></label>
-    <label>Type
-      <select data-f="type"><option value="">Tous</option><option>maison</option><option>appartement</option><option>terrain</option><option value="prefab">maison préfabriquée / terrain</option></select></label>
-    <label>Pays
+{# Version téléphone : les filtres sont appliqués sur l'appareil (voir site_modele/index.html) #}
+<section class="recherche" id="filtres-js">
+  <div class="types" role="group" aria-label="Type de bien">
+    {% for v, lib in types %}<label class="puce"><input type="radio" name="type-js" value="{{ v }}" data-type-puce {{ 'checked' if not v }}><span>{{ lib }}</span></label>{% endfor %}
+    <input type="hidden" data-f="type">
+  </div>
+  <div class="ligne-recherche">
+    <label class="champ large"><span>Où ?</span><select data-f="commune">{{ options_communes('') }}</select></label>
+    <label class="champ"><span>Pays</span>
       <select data-f="pays"><option value="">Tous</option><option value="LU">Luxembourg</option><option value="FR">France</option><option value="BE">Belgique</option></select></label>
-    <label>Prix min <input data-f="prix_min" inputmode="numeric"></label>
-    <label>Prix max <input data-f="prix_max" inputmode="numeric"></label>
-    <label>m² min <input data-f="m2_min" inputmode="numeric"></label>
-    <label>m² max <input data-f="m2_max" inputmode="numeric"></label>
-    <label>Trier par
+    <label class="champ"><span>Budget max (€)</span><input data-f="prix_max" inputmode="numeric" placeholder="500 000"></label>
+    <label class="champ"><span>Trier par</span>
       <select data-f="tri">
-        {% for c, n in [('score|1','Score (meilleur d\'abord)'),('prix|0','Prix (moins cher d\'abord)'),('surface|1','m² (plus grand d\'abord)'),('prix_m2|0','€/m² (moins cher d\'abord)'),('voiture|0','Trajet voiture (plus court)'),('cout|0','Coût total (moins cher)'),('commune|0','Commune (A → Z)')] %}
+        {% for c, n in [('score|1','Les plus pertinents'),('date|1','Les plus récents'),('prix|0','Prix croissant'),('prix|1','Prix décroissant'),('surface|1','Les plus grands'),('prix_m2|0','Prix au m² le plus bas'),('voiture|0','Trajet le plus court'),('cout|0','Coût total le plus bas'),('commune|0','Commune (A → Z)')] %}
         <option value="{{ c }}">{{ n }}</option>{% endfor %}
       </select></label>
   </div>
-  <label class="case"><input type="checkbox" data-f="tous"> Afficher aussi les biens hors critères</label>
-  <label class="case"><input type="checkbox" data-f="anciennes"> Afficher aussi les anciennes annonces (peut-être vendues)</label>
-  <div class="actions"><button type="button" data-f="raz" class="secondaire">Réinitialiser</button></div>
-</details>
-<p class="petit">Touchez un titre de colonne pour trier.</p>
-{% else %}
-<details class="filtres" {% if f %}open{% endif %}>
-  <summary>Filtres et tri</summary>
-  <form method="get">
+  <details class="plus">
+    <summary>Plus de filtres</summary>
     <div class="grille">
-      <label>Pays
-        <select name="pays">
-          <option value="">Tous</option>
-          {% for c, n in [('LU','Luxembourg'),('FR','France'),('BE','Belgique')] %}
-          <option value="{{ c }}" {{ 'selected' if f.get('pays') == c }}>{{ n }}</option>{% endfor %}
-        </select></label>
-      <label>Commune ou quartier <select name="commune">{{ options_communes((f.get('commune') or '')|lower) }}</select></label>
-      <label>Type
-        <select name="type">
-          <option value="">Tous</option>
-          {% for t in ['maison','appartement','terrain'] %}
-          <option {{ 'selected' if f.get('type') == t }}>{{ t }}</option>{% endfor %}
-          <option value="prefab" {{ 'selected' if f.get('type') == 'prefab' }}>maison préfabriquée / terrain</option>
-        </select></label>
-      <label>Prix min <input name="prix_min" inputmode="numeric" value="{{ f.get('prix_min','') }}"></label>
-      <label>Prix max <input name="prix_max" inputmode="numeric" value="{{ f.get('prix_max','') }}"></label>
-      <label>Prix/m² max <input name="prix_m2_max" inputmode="numeric" value="{{ f.get('prix_m2_max','') }}"></label>
-      <label>Score min <input name="score_min" inputmode="numeric" value="{{ f.get('score_min','') }}"></label>
-      <label>m² min <input name="surface_min" inputmode="numeric" value="{{ f.get('surface_min','') }}"></label>
-      <label>m² max <input name="surface_max" inputmode="numeric" value="{{ f.get('surface_max','') }}"></label>
-      <label>Chambres min <input name="chambres_min" inputmode="numeric" value="{{ f.get('chambres_min','') }}"></label>
-      <label>Garage
+      <label class="champ"><span>Budget min (€)</span><input data-f="prix_min" inputmode="numeric"></label>
+      <label class="champ"><span>Surface min (m²)</span><input data-f="m2_min" inputmode="numeric"></label>
+      <label class="champ"><span>Surface max (m²)</span><input data-f="m2_max" inputmode="numeric"></label>
+      <label class="champ"><span>Score minimum</span><input data-f="score_min" inputmode="numeric" placeholder="ex. 50"></label>
+    </div>
+    <label class="case"><input type="checkbox" data-f="tous"> Afficher aussi les biens hors critères</label>
+    <label class="case"><input type="checkbox" data-f="anciennes"> Afficher aussi les anciennes annonces (peut-être vendues)</label>
+    <div class="actions"><button type="button" data-f="raz" class="secondaire">Effacer les filtres</button></div>
+  </details>
+</section>
+{% else %}
+<form method="get" class="recherche">
+  <div class="types" role="group" aria-label="Type de bien">
+    {% for v, lib in types %}<label class="puce"><input type="radio" name="type" value="{{ v }}" {{ 'checked' if (f.get('type') or '') == v }} onchange="this.form.submit()"><span>{{ lib }}</span></label>{% endfor %}
+  </div>
+  <div class="ligne-recherche">
+    <label class="champ large"><span>Où ?</span><select name="commune">{{ options_communes((f.get('commune') or '')|lower) }}</select></label>
+    <label class="champ"><span>Pays</span>
+      <select name="pays">
+        <option value="">Tous</option>
+        {% for c, n in [('LU','Luxembourg'),('FR','France'),('BE','Belgique')] %}
+        <option value="{{ c }}" {{ 'selected' if f.get('pays') == c }}>{{ n }}</option>{% endfor %}
+      </select></label>
+    <label class="champ"><span>Budget max (€)</span><input name="prix_max" inputmode="numeric" placeholder="500 000" value="{{ f.get('prix_max','') }}"></label>
+    <label class="champ"><span>Trier par</span>
+      <select name="tri">
+        {% for c, n in [('score','Les plus pertinents'),('date','Les plus récents'),('prix','Prix'),('prix_m2','Prix au m²'),('surface','Surface'),('chambres','Chambres'),('voiture','Trajet voiture'),('transports','Trajet transports'),('cout','Coût total'),('commune','Commune')] %}
+        <option value="{{ c }}" {{ 'selected' if tri == c }}>{{ n }}</option>{% endfor %}
+      </select></label>
+    <button type="submit" class="chercher">Rechercher</button>
+  </div>
+  <details class="plus" {% if f.get('prix_min') or f.get('surface_min') or f.get('surface_max') or f.get('chambres_min') or f.get('garage') or f.get('voiture_max') or f.get('tc_max') or f.get('score_min') or f.get('prix_m2_max') or f.get('tous') or f.get('retires') or f.get('anciennes') %}open{% endif %}>
+    <summary>Plus de filtres</summary>
+    <div class="grille">
+      <label class="champ"><span>Budget min (€)</span><input name="prix_min" inputmode="numeric" value="{{ f.get('prix_min','') }}"></label>
+      <label class="champ"><span>Prix au m² max</span><input name="prix_m2_max" inputmode="numeric" value="{{ f.get('prix_m2_max','') }}"></label>
+      <label class="champ"><span>Surface min (m²)</span><input name="surface_min" inputmode="numeric" value="{{ f.get('surface_min','') }}"></label>
+      <label class="champ"><span>Surface max (m²)</span><input name="surface_max" inputmode="numeric" value="{{ f.get('surface_max','') }}"></label>
+      <label class="champ"><span>Chambres min</span><input name="chambres_min" inputmode="numeric" value="{{ f.get('chambres_min','') }}"></label>
+      <label class="champ"><span>Garage</span>
         <select name="garage">
           <option value="">Indifférent</option>
           <option value="garage" {{ 'selected' if f.get('garage') == 'garage' }}>Garage</option>
           <option value="garage_ou_parking" {{ 'selected' if f.get('garage') == 'garage_ou_parking' }}>Garage ou parking</option>
         </select></label>
-      <label>Voiture max (min) <input name="voiture_max" inputmode="numeric" value="{{ f.get('voiture_max','') }}"></label>
-      <label>Transports max (min) <input name="tc_max" inputmode="numeric" value="{{ f.get('tc_max','') }}"></label>
-      <label>Trier par
-        <select name="tri">
-          {% for c, n in [('score','Score'),('prix','Prix'),('prix_m2','Prix/m²'),('surface','Surface'),('chambres','Chambres'),('voiture','Trajet voiture'),('transports','Trajet transports'),('cout','Coût total'),('date',"Date d'ajout"),('commune','Commune')] %}
-          <option value="{{ c }}" {{ 'selected' if tri == c }}>{{ n }}</option>{% endfor %}
-        </select></label>
+      <label class="champ"><span>Voiture max (min)</span><input name="voiture_max" inputmode="numeric" value="{{ f.get('voiture_max','') }}"></label>
+      <label class="champ"><span>Transports max (min)</span><input name="tc_max" inputmode="numeric" value="{{ f.get('tc_max','') }}"></label>
+      <label class="champ"><span>Score minimum</span><input name="score_min" inputmode="numeric" value="{{ f.get('score_min','') }}"></label>
     </div>
     <label class="case"><input type="checkbox" name="tous" value="1" {{ 'checked' if f.get('tous') }}> Afficher aussi les biens hors critères</label>
     <label class="case"><input type="checkbox" name="retires" value="1" {{ 'checked' if f.get('retires') }}> Afficher aussi les annonces retirées des sites</label>
     <label class="case"><input type="checkbox" name="anciennes" value="1" {{ 'checked' if f.get('anciennes') }}> Afficher aussi les anciennes annonces (peut-être vendues)</label>
-    <script>
-      // Le menu « Commune ou quartier » ne montre que les communes du pays choisi
-      (() => {
-        const pays = document.querySelector('select[name="pays"]'), menu = document.querySelector('select[name="commune"]');
-        const maj = () => {
-          for (const g of menu.querySelectorAll("optgroup")) {
-            const cache = !!pays.value && g.dataset.pays !== pays.value;
-            g.hidden = g.disabled = cache;
-          }
-          const o = menu.selectedOptions[0];
-          if (o && o.parentElement.disabled) menu.value = "";
-        };
-        pays.addEventListener("change", maj); maj();
-      })();
-    </script>
-    <div class="actions">
-      <button type="submit">Appliquer</button>
-      <a href="{{ url_for('liste') }}">Réinitialiser</a>
-    </div>
-  </form>
-</details>
+    <div class="actions"><button type="submit">Appliquer</button> <a href="{{ url_for('liste') }}">Effacer les filtres</a></div>
+  </details>
+  <script>
+    // Le menu « Où ? » ne montre que les communes du pays choisi
+    (() => {
+      const pays = document.querySelector('select[name="pays"]'), menu = document.querySelector('select[name="commune"]');
+      const maj = () => {
+        for (const g of menu.querySelectorAll("optgroup")) {
+          const cache = !!pays.value && g.dataset.pays !== pays.value;
+          g.hidden = g.disabled = cache;
+        }
+        const o = menu.selectedOptions[0];
+        if (o && o.parentElement.disabled) menu.value = "";
+      };
+      pays.addEventListener("change", maj); maj();
+    })();
+  </script>
+</form>
 {% endif %}
 
 {% set c = constructeurs %}
-<details class="filtres constructeurs" id="constructeurs" open {% if statique or f.get('type') != 'prefab' %}hidden{% endif %}>
-  <summary>Constructeurs de maisons préfabriquées ({{ c.CONSTRUCTEURS|length }})</summary>
+<details class="constructeurs" id="constructeurs" {% if statique or f.get('type') not in ('prefab', 'terrain') %}hidden{% endif %}>
+  <summary>Faire construire : {{ c.CONSTRUCTEURS|length }} constructeurs de maisons préfabriquées</summary>
   <ul class="petit">{% for r in c.REPERES %}<li>{{ r }}</li>{% endfor %}</ul>
   {% for code, nom_pays in c.NOMS_PAYS.items() %}
   {% set liste = c.CONSTRUCTEURS|selectattr('pays', 'equalto', code)|list %}
@@ -125,63 +121,62 @@
     <details class="constructeur">
       <summary>{{ k.nom }}</summary>
       <section class="carte">
-        <div class="petit">{{ k.ville }} · ★ {{ k.note }}</div>
+        <div class="petit">{{ k.ville }} – ★ {{ k.note }}</div>
         <p>{{ k.description }}</p>
         <p><strong>Offre :</strong> {{ k.offre }}<br><strong>Tarif :</strong> {{ k.tarif }}</p>
         <p>{% if k.tel %}<a href="tel:{{ k.tel|replace(' ', '') }}">{{ k.tel }}</a>{% endif %}
-           {% if k.email %} · <a href="mailto:{{ k.email }}">{{ k.email }}</a>{% endif %}
-           {% if k.site %} · <a href="{{ k.site }}" target="_blank" rel="noopener">site web</a>{% endif %}</p>
+           {% if k.email %} – <a href="mailto:{{ k.email }}">{{ k.email }}</a>{% endif %}
+           {% if k.site %} – <a href="{{ k.site }}" target="_blank" rel="noopener">site web</a>{% endif %}</p>
       </section>
     </details>
     {% endfor %}
   </details>
   {% endfor %}
-  <p class="petit">Sélection du {{ c.DATE_SELECTION }} d'après les notes publiques (avis clients agrégés pour les marques, avis Google pour les agences locales). Tarifs indicatifs hors terrain : demandez toujours un devis détaillé (fondations, raccordements, finitions).</p>
+  <p class="petit">Sélection du {{ c.DATE_SELECTION }} d'après les notes publiques. Tarifs indicatifs hors terrain : demandez toujours un devis détaillé (fondations, raccordements, finitions).</p>
 </details>
 
-<p class="compteur">{% if statique %}<span id="compteur-js">{{ biens|rejectattr('hors_criteres')|reject('ancienne', seuil_ancien)|list|length }}</span>{% else %}{{ biens|length }}{% endif %} bien(s) affiché(s) sur {{ nb_total }} en base.
-{% if nb_total == 0 %}Aucun bien pour l'instant : allez sur <a href="{{ url_for('page_import') }}">Import</a> (vous pouvez essayer le mode démo).{% endif %}</p>
+<h1 class="resultats"><span id="compteur-js">{% if statique %}{{ biens|rejectattr('hors_criteres')|reject('ancienne', seuil_ancien)|list|length }}{% else %}{{ biens|length }}{% endif %}</span> biens à vendre
+  <span class="petit">sur {{ nb_total }} reçus</span></h1>
+{% if nb_total == 0 %}<p>Aucun bien pour l'instant. {% if not statique %}Lancez un import depuis la page <a href="{{ url_for('page_import') }}">Import</a> (le mode démo permet d'essayer).{% endif %}</p>{% endif %}
 
-<table class="tableau">
-  <thead><tr>
-    <th>{{ lien_tri('score', 'Score') }}</th>
-    <th>Bien</th>
-    <th>{{ lien_tri('commune', 'Commune') }}</th>
-    <th>{{ lien_tri('prix', 'Prix') }}</th>
-    <th>{{ lien_tri('surface', 'm²') }}</th>
-    <th>{{ lien_tri('prix_m2', '€/m²') }}</th>
-    <th>{{ lien_tri('chambres', 'Ch.') }}</th>
-    <th>Garage</th>
-    <th>{{ lien_tri('voiture', '🚗') }}</th>
-    <th>{{ lien_tri('transports', '🚆') }}</th>
-    <th>{{ lien_tri('cout', 'Coût total') }}</th>
-  </tr></thead>
-  <tbody>
-  {% for b in biens %}
-    <tr class="{{ 'hors' if b.hors_criteres }} {{ 'deux-ch' if (b.chambres or 0) >= p.chambres_ideal }}" onclick="location.href='{{ url_for('fiche', bien_id=b.id) }}'"{% if statique %} data-score="{{ b.score or 0 }}" data-commune="{{ (b.commune or '')|lower }}" data-quartier="{{ (b.quartier or '')|lower }}" data-type="{{ b.type_bien or '' }}" data-prefab="{{ 1 if (b.prefabrique or b.type_bien == 'terrain') else 0 }}" data-pays="{{ b.pays or '' }}" data-prix="{{ b.prix or '' }}" data-surface="{{ b.surface or '' }}" data-prix_m2="{{ b.prix_m2 or '' }}" data-chambres="{{ b.chambres if b.chambres is not none else '' }}" data-voiture="{{ b.trajet_voiture_min or '' }}" data-transports="{{ b.trajet_tc_min or '' }}" data-cout="{{ b.cout_total or '' }}" data-hors="{{ 1 if b.hors_criteres else 0 }}" data-ancienne="{{ 1 if b is ancienne(seuil_ancien) else 0 }}"{% if b.hors_criteres or b is ancienne(seuil_ancien) %} hidden{% endif %}{% endif %}>
-      <td data-l="Score"><span class="score s{{ ((b.score or 0)//20)|int }}">{{ b.score|int if b.score is not none else '?' }}</span></td>
-      <td data-l="Bien"><a href="{{ url_for('fiche', bien_id=b.id) }}">{{ b.titre or 'Bien' }}</a>
-        {% if b.demo %}<span class="badge demo">démo</span>{% endif %}
-        {% if (b.chambres or 0) >= p.chambres_ideal %}<span class="badge ok">{{ b.chambres }} ch.</span>{% endif %}
-        {% if b.type_bien == 'terrain' %}<span class="badge ok">terrain</span>{% endif %}
-        {% if b.prefabrique %}<span class="badge ok">préfabriquée</span>{% endif %}
-        {% if b.terrasse %}<span class="badge">terrasse</span>{% endif %}
-        {% if b.travaux %}<span class="badge alerte">travaux</span>{% endif %}
-        {% if b is ancienne(seuil_ancien) %}<span class="badge alerte">ancienne annonce</span>{% endif %}
-        {% if b.hors_criteres %}<div class="petit rouge">Hors critères : {{ b.hors_criteres }}</div>{% endif %}
-      </td>
-      <td data-l="Commune">{{ b.commune or '?' }}{% if b.quartier %} <span class="quartier">– {{ b.quartier }}</span>{% endif %} {% if b.pays %}<span class="pays">{{ b.pays }}</span>{% endif %}</td>
-      <td data-l="Prix">{{ b.prix|euros }}</td>
-      <td data-l="Surface">{{ b.surface|int if b.surface else '—' }}</td>
-      <td data-l="€/m²">{{ b.prix_m2|euros }}</td>
-      <td data-l="Chambres">{{ b.chambres if b.chambres is not none else '?' }}</td>
-      <td data-l="Garage">{% if b.garage %}garage{% elif b.parking %}parking{% else %}?{% endif %}</td>
-      <td data-l="Voiture">{{ b.trajet_voiture_min|minutes }}{% if b.trajet_voiture_source == 'estimation' %}*{% endif %}</td>
-      <td data-l="Transports">{{ b.trajet_tc_min|minutes }}</td>
-      <td data-l="Coût total"><strong>{{ b.cout_total|euros }}</strong></td>
-    </tr>
-  {% endfor %}
-  </tbody>
-</table>
-<p class="petit">* trajet voiture estimé à vol d'oiseau (pas encore de clé OpenRouteService).</p>
+{% set message_prefab = "Aucune maison préfabriquée parmi les annonces reçues pour l'instant. L'appli les repère dès qu'une annonce cite « ossature bois », « préfabriquée », « modulaire » ou un constructeur (WeberHaus, Hanse Haus, Bien-Zenker…). En attendant, les terrains et les constructeurs ci-dessus permettent de faire construire." %}
+{% if statique %}<p class="vide" id="vide-js" data-prefab="{{ message_prefab }}" hidden></p>
+{% elif not biens and nb_total %}<p class="vide">{% if f.get('type') == 'prefab' %}{{ message_prefab }}{% else %}Aucun bien ne correspond à ces filtres. Élargissez le budget ou la commune, ou <a href="{{ url_for('liste') }}">effacez les filtres</a>.{% endif %}</p>{% endif %}
+{% set icones = {'maison': '🏡', 'appartement': '🏢', 'terrain': '🌳'} %}
+<div class="annonces">
+{% for b in biens %}
+  <a class="annonce {{ 'hors' if b.hors_criteres }}" href="{{ url_for('fiche', bien_id=b.id) }}"{% if statique %} data-score="{{ b.score or 0 }}" data-date="{{ (b.date_ajout or '')|replace('-', '')|replace(' ', '')|replace(':', '') }}" data-commune="{{ (b.commune or '')|lower }}" data-quartier="{{ (b.quartier or '')|lower }}" data-type="{{ b.type_bien or '' }}" data-prefab="{{ 1 if b.prefabrique and b.type_bien != 'terrain' else 0 }}" data-pays="{{ b.pays or '' }}" data-prix="{{ b.prix or '' }}" data-surface="{{ b.surface or '' }}" data-prix_m2="{{ b.prix_m2 or '' }}" data-chambres="{{ b.chambres if b.chambres is not none else '' }}" data-voiture="{{ b.trajet_voiture_min or '' }}" data-transports="{{ b.trajet_tc_min or '' }}" data-cout="{{ b.cout_total or '' }}" data-hors="{{ 1 if b.hors_criteres else 0 }}" data-ancienne="{{ 1 if b is ancienne(seuil_ancien) else 0 }}"{% if b.hors_criteres or b is ancienne(seuil_ancien) %} hidden{% endif %}{% endif %}>
+    <div class="photo">
+      {% if b.photo %}<img src="{{ b.photo }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}
+      <span class="sans-photo" aria-hidden="true">{{ icones.get(b.type_bien, '🏠') }}</span>
+      <span class="note s{{ ((b.score or 0)//20)|int }}" title="Score de pertinence sur 100">{{ b.score|int if b.score is not none else '?' }}</span>
+      {% if b.prefabrique and b.type_bien != 'terrain' %}<span class="ruban">Préfabriquée</span>{% elif b.neuf %}<span class="ruban">Neuf</span>{% endif %}
+    </div>
+    <div class="corps">
+      <div class="prix">{{ b.prix|euros }}</div>
+      <div class="caracs">
+        <span>{{ (b.type_bien or 'Bien')|capitalize }}</span>
+        {% if b.surface %}<span>{{ b.surface|int }} m²</span>{% endif %}
+        {% if b.chambres is not none and b.type_bien != 'terrain' %}<span>{{ b.chambres }} ch.</span>{% endif %}
+        {% if b.prix_m2 %}<span class="doux">{{ b.prix_m2|euros }}/m²</span>{% endif %}
+      </div>
+      <div class="lieu">{{ b.commune or 'Commune inconnue' }}{% if b.quartier %} – {{ b.quartier }}{% endif %}{% if b.pays %} <span class="pays">{{ b.pays }}</span>{% endif %}</div>
+      <div class="atouts">
+        {% if b.garage %}<span>Garage</span>{% elif b.parking %}<span>Parking</span>{% endif %}
+        {% if b.terrasse %}<span>Extérieur</span>{% endif %}
+        {% if b.plain_pied %}<span>Plain-pied</span>{% endif %}
+        {% if b.travaux %}<span class="alerte">Travaux</span>{% endif %}
+        {% if b is ancienne(seuil_ancien) %}<span class="alerte">Ancienne annonce</span>{% endif %}
+        {% if b.demo %}<span>Démo</span>{% endif %}
+      </div>
+      <div class="pied">
+        <span title="Trajet en voiture jusqu'au travail">🚗 {{ b.trajet_voiture_min|minutes }}{% if b.trajet_voiture_source == 'estimation' %}*{% endif %}</span>
+        <span title="Trajet en transports en commun">🚆 {{ b.trajet_tc_min|minutes }}</span>
+        <span class="cout" title="Prix + frais d'achat">{{ b.cout_total|euros }} <small>frais compris</small></span>
+      </div>
+      {% if b.hors_criteres %}<div class="petit rouge">Hors critères : {{ b.hors_criteres }}</div>{% endif %}
+    </div>
+  </a>
+{% endfor %}
+</div>
 {% endblock %}

@@ -25,7 +25,7 @@ DEFINITIONS = [
      "Laisse la place pour construire (ex. maison préfabriquée) dans le budget total."),
     # --- Zone géographique
     ("pays_actifs", "LU,FR,BE", "Pays recherchés (LU,FR,BE)", "Zone", "text", "Ordre = priorité."),
-    ("distance_frontiere_max_km", 5.0, "France/Belgique : distance max à la frontière (km)", "Zone", "float",
+    ("distance_frontiere_max_km", 25.0, "France/Belgique : distance max à la frontière (km)", "Zone", "float",
      "Distance calculée avec un tracé simplifié de la frontière (précision ~1-2 km)."),
     # --- Travail et trajets
     # (l'adresse exacte est enregistrée dans la base, pas dans le code publié)

@@ -166,6 +166,48 @@ def identifier_annonce(url):
     return None, None
 
 
+# Maison préfabriquée / ossature bois / modulaire, en français, allemand et anglais,
+# plus les noms des principaux constructeurs (une annonce cite souvent la marque).
+RE_PREFAB = re.compile(
+    r"pr[ée][- ]?fabriqu|maisons? modulaires?|construction modulaire|modules? habitables?|"
+    r"ossatures? bois|ossature en bois|maisons? (?:en )?bois|maisons? en kit|maisons? containers?|"
+    r"bois massif|chalet en bois|"
+    r"fertighaus|fertigbau|holzhaus|holzrahmen|holzst[äa]nder|modulhaus|blockhaus|"
+    r"\bprefab|modular home|kit house|tiny ?house|timber frame|"
+    r"weber ?haus|hanse ?haus|bien[- ]zenker|schw[öo]rer ?haus|finger ?haus|\bkampa\b|\bokal\b|"
+    r"danwood|natilia|naturhome|ossabois|maisons? booa|filao bois|maisons cocoon|lumipan|"
+    r"griffner|baufritz|huf ?haus|massa ?haus|eco home systems|hamboislux", re.I)
+
+
+def est_prefabrique(texte):
+    """Vrai si le texte d'annonce parle d'une maison préfabriquée / ossature bois / modulaire."""
+    return bool(RE_PREFAB.search(texte or ""))
+
+
+RE_IMG_IGNOREE = re.compile(r"logo|icon|pixel|spacer|tracking|open\.php|badge|avatar|rating|social|"
+                            r"facebook|instagram|twitter|linkedin|youtube|app-?store|google-?play|\.gif(\?|$)", re.I)
+
+
+def photo_du_bloc(bloc):
+    """Première vraie photo (pas un logo ni un pixel de suivi) dans un bloc HTML d'annonce."""
+    if not hasattr(bloc, "find_all"):
+        return None
+    imgs = ([bloc] if getattr(bloc, "name", "") == "img" else []) + bloc.find_all("img")
+    for img in imgs:
+        src = (img.get("src") or img.get("data-src") or "").strip()
+        if not src.startswith("https://") or RE_IMG_IGNOREE.search(src):
+            continue
+        try:
+            larg = int(str(img.get("width") or "0").replace("px", "") or 0)
+            haut = int(str(img.get("height") or "0").replace("px", "") or 0)
+        except ValueError:
+            larg = haut = 0
+        if (larg and larg < 90) or (haut and haut < 60):
+            continue
+        return src[:600]
+    return None
+
+
 def analyser_texte(texte, url=""):
     """Analyse le texte d'une vignette d'annonce et retourne un dictionnaire de champs."""
     # ﻿ / ​ : caractères invisibles collés aux mots dans certains e-mails (Immotop)
@@ -242,8 +284,7 @@ def analyser_texte(texte, url=""):
             champs["rez_de_chaussee"] = 0
     if re.search(r"plain[- ]pied|bungalow|de plain pied", tl):
         champs["plain_pied"] = 1
-    if re.search(r"pr[ée]fabriqu|pr[ée]-fabriqu|modulaire|ossature bois|maison bois|maison en bois|"
-                 r"fertighaus|holzhaus|kit house|tiny house|container", tl):
+    if est_prefabrique(tl):
         champs["prefabrique"] = 1
         champs.setdefault("type_bien", "maison")
 
@@ -338,12 +379,14 @@ def extraire_annonces(message):
                            for x in voisin.find_all("a", href=True)):
                         break
                     texte += " " + " ".join(voisin.get_text(" ").split())
+            photo = photo_du_bloc(a) or photo_du_bloc(bloc)
             if cle in annonces:
                 # même annonce présente deux fois (image + titre) : on garde le texte le plus riche
                 if len(texte) > len(annonces[cle]["texte"]):
                     annonces[cle]["texte"] = texte
+                annonces[cle]["photo"] = annonces[cle].get("photo") or photo
                 continue
-            annonces[cle] = {"source": source, "id_externe": ident, "url": url, "texte": texte}
+            annonces[cle] = {"source": source, "id_externe": ident, "url": url, "texte": texte, "photo": photo}
 
         if not annonces and "seloger.com" in html:
             annonces.update(_cartes_seloger(soup))

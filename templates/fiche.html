@@ -1,8 +1,28 @@
 {% extends "base.html" %}
 {% block titre %}{{ b.titre }}{% endblock %}
 {% block contenu %}
-<p><a href="{{ url_for('liste') }}">← Retour à la liste</a></p>
-<h1>{{ b.titre or 'Bien' }} {% if b.demo %}<span class="badge demo">démo</span>{% endif %}</h1>
+<a class="retour" href="{{ url_for('liste') }}">← Retour aux annonces</a>
+{% set icones = {'maison': '🏡', 'appartement': '🏢', 'terrain': '🌳'} %}
+<div class="entete-fiche">
+  <div class="photo">
+    {% if b.photo %}<img src="{{ b.photo }}" alt="" referrerpolicy="no-referrer" onerror="this.remove()">{% endif %}
+    <span class="sans-photo" aria-hidden="true">{{ icones.get(b.type_bien, '🏠') }}</span>
+    {% if b.prefabrique and b.type_bien != 'terrain' %}<span class="ruban">Préfabriquée</span>{% endif %}
+  </div>
+  <div class="infos-cles">
+    <div><span class="note s{{ ((b.score or 0)//20)|int }}">{{ b.score|int if b.score is not none else '?' }}</span> <span class="petit">score de pertinence sur 100</span></div>
+    <div class="prix">{{ b.prix|euros }}</div>
+    <h1>{{ b.titre or 'Bien' }} {% if b.demo %}<span class="badge demo">démo</span>{% endif %}</h1>
+    <div class="lieu">{{ b.commune or '?' }}{% if b.quartier %} – {{ b.quartier }}{% endif %} {{ b.code_postal or '' }} {% if b.pays %}<span class="pays">{{ b.pays }}</span>{% endif %}</div>
+    <div class="chiffres">
+      <div><strong>{{ b.surface|int if b.surface else '?' }} m²</strong><span>surface</span></div>
+      <div><strong>{{ b.chambres if b.chambres is not none else '?' }}</strong><span>chambres</span></div>
+      <div><strong>{{ b.trajet_voiture_min|minutes }}</strong><span>en voiture</span></div>
+    </div>
+    <div class="petit">Coût total avec frais : <strong>{{ b.cout_total|euros }}</strong></div>
+    {% if annonces %}<a class="bouton" href="{{ annonces[0].url }}" target="_blank" rel="noopener">Voir l'annonce sur {{ annonces[0].source }}</a>{% endif %}
+  </div>
+</div>
 {% if b.statut == 'retiré' %}<div class="flash rouge">Annonce retirée du site{% if b.date_retrait %} (constaté le {{ b.date_retrait }}){% endif %} : le bien n'apparaît plus dans la liste.
   {% if not statique %}<form method="post" action="{{ url_for('remettre', bien_id=b.id) }}" style="display:inline"><button type="submit" class="secondaire">Remettre dans la liste</button></form>{% endif %}</div>{% endif %}
 {% if b is ancienne(seuil_ancien) %}<div class="flash">Ancienne annonce : vue pour la dernière fois le {{ b.derniere_vue[:10] }} et jamais confirmée en ligne. Elle est peut-être vendue ; elle est masquée de la liste.</div>{% endif %}
