@@ -5,8 +5,11 @@ Services utilisés (tous gratuits) :
     (OpenStreetMap, sans clé, limité à 1 requête par seconde).
   * Voiture : OpenRouteService (clé gratuite, 2 000 calculs/jour).
     Sans clé : estimation à vol d'oiseau (marquée "estimation").
-  * Transports en commun : API mobiliteit.lu (clé gratuite sur demande),
-    qui couvre aussi les trains et bus transfrontaliers vers le Luxembourg.
+  * Transports en commun : Transitous (calculateur d'itinéraires européen libre,
+    sans clé, données ouvertes des réseaux dont mobiliteit.lu et SNCF), qui couvre
+    les trains et bus transfrontaliers vers le Luxembourg.
+    L'API ouverte mobiliteit.lu de l'ATP ne donne que les arrêts et les départs,
+    pas les itinéraires : elle ne sert donc pas ici.
 Tous les résultats sont gardés en mémoire (tables geocache et trajets_cache)
 pour ne jamais redemander deux fois la même chose.
 """
@@ -199,35 +202,50 @@ def _prochain_mardi():
     return d.strftime("%Y-%m-%d")
 
 
+def _heure_locale_iso(date, heure):
+    """'2026-12-22', '08:30' -> '2026-12-22T08:30:00+01:00' (heure de Luxembourg, été/hiver)."""
+    try:
+        from zoneinfo import ZoneInfo
+        d = datetime.strptime(f"{date} {heure}", "%Y-%m-%d %H:%M").replace(tzinfo=ZoneInfo("Europe/Luxembourg"))
+        return d.isoformat()
+    except Exception:
+        return f"{date}T{heure}:00+01:00"
+
+
+_dernier_appel_transitous = [0.0]
+
+
 def trajet_transports(conn, lat, lon, p):
-    """Durée en transports en commun (minutes) via mobiliteit.lu, ou (None, raison)."""
-    cle_api = os.getenv("MOBILITEIT_API_KEY")
-    if not cle_api:
-        return None, "pas de clé mobiliteit.lu"
+    """Durée porte à porte en transports en commun (minutes) via Transitous, ou (None, raison).
+
+    On demande une arrivée au travail à l'heure réglée, un mardi ordinaire, et on garde
+    le trajet le plus court parmi ceux proposés (marche comprise)."""
     dest = (p["travail_lat"], p["travail_lon"])
     cle = f"tc|{lat:.4f}|{lon:.4f}|{dest[0]:.4f}|{dest[1]:.4f}|{p['heure_arrivee']}"
     cache = _cache_trajet(conn, cle)
     if cache:
         return cache
 
+    # Service gratuit et bénévole : au plus une requête par seconde.
+    attente = 1.0 - (time.time() - _dernier_appel_transitous[0])
+    if attente > 0:
+        time.sleep(attente)
+    _dernier_appel_transitous[0] = time.time()
     try:
         r = requests.get(
-            "https://cdt.hafas.de/opendata/apiserver/trip",
-            params={"accessId": cle_api, "format": "json", "lang": "fr",
-                    "originCoordLat": lat, "originCoordLong": lon,
-                    "destCoordLat": dest[0], "destCoordLong": dest[1],
-                    "date": _prochain_mardi(), "time": p["heure_arrivee"],
-                    "searchForArrival": 1, "numF": 3},
-            headers={"User-Agent": AGENT}, timeout=30)
+            "https://api.transitous.org/api/v1/plan",
+            params={"fromPlace": f"{lat},{lon}", "toPlace": f"{dest[0]},{dest[1]}",
+                    "time": _heure_locale_iso(_prochain_mardi(), p["heure_arrivee"]),
+                    "arriveBy": "true"},
+            headers={"User-Agent": AGENT}, timeout=40)
         r.raise_for_status()
-        trajets = r.json().get("Trip") or []
-        durees = [_duree_iso(t.get("duration")) for t in trajets]
-        durees = [d for d in durees if d]
+        trajets = r.json().get("itineraries") or []
+        durees = [round(t["duration"] / 60) for t in trajets if t.get("duration")]
         if not durees:
             return None, "aucun trajet trouvé"
         minutes = min(durees)
-        _memoriser_trajet(conn, cle, minutes, "mobiliteit.lu")
-        return minutes, "mobiliteit.lu"
-    except (requests.RequestException, ValueError) as e:
+        _memoriser_trajet(conn, cle, minutes, "transitous")
+        return minutes, "transitous"
+    except (requests.RequestException, ValueError, KeyError, TypeError) as e:
         print(f"[geo] échec trajet transports: {e}")
-        return None, "erreur mobiliteit.lu"
+        return None, "erreur transitous"

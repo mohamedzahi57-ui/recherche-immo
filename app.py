@@ -281,7 +281,7 @@ def page_parametres():
                                                                                p["travail_adresse"])})
                 importeur.assurer_coordonnees_travail(conn, parametres.lire(conn), forcer=True)
                 conn.execute("DELETE FROM trajets_cache")
-                conn.execute("UPDATE biens SET trajet_voiture_min = NULL, trajet_tc_min = NULL "
+                conn.execute("UPDATE biens SET trajet_voiture_min = NULL, trajet_tc_min = NULL, trajet_tc_source = NULL "
                              "WHERE trajet_tc_source IS NULL OR trajet_tc_source != 'manuel'")
                 conn.commit()
                 flash("Adresse du travail relocalisée. Les trajets seront recalculés au prochain import.")
@@ -306,7 +306,6 @@ def page_import():
         "graph_compte": boite_mail.compte_graph() if boite_mail.graph_configure() else None,
         "imap_configure": boite_mail.imap_configure(),
         "ors": bool(os.getenv("ORS_API_KEY")),
-        "mobiliteit": bool(os.getenv("MOBILITEIT_API_KEY")),
         "dossier_eml": boite_mail.DOSSIER_EML,
     }
     return render_template("import.html", journal=journal, emails=emails, etat=etat, nb_demo=nb_demo,

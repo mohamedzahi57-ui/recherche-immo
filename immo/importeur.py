@@ -126,6 +126,35 @@ def enrichir_bien(conn, bien_id, p, avec_reseau=True):
     conn.commit()
 
 
+def rattraper_transports(conn, p, limite=250):
+    """Calcule le trajet en transports en commun des biens qui n'en ont pas encore.
+
+    Les biens d'une même commune partagent souvent la même position : le cache évite
+    de redemander le même trajet. On s'arrête après `limite` biens ou 5 échecs de suite
+    (service indisponible) ; la suite est reprise au prochain import."""
+    lignes = conn.execute(
+        "SELECT id, lat, lon FROM biens WHERE lat IS NOT NULL AND trajet_tc_min IS NULL "
+        "AND IFNULL(trajet_tc_source, '') NOT IN ('manuel', 'aucun trajet trouvé') "
+        "ORDER BY IFNULL(hors_criteres, '') != '', score DESC LIMIT ?", (limite,)).fetchall()
+    faits, echecs = 0, 0
+    for row in lignes:
+        tc, source = geo.trajet_transports(conn, row["lat"], row["lon"], p)
+        conn.execute("UPDATE biens SET trajet_tc_min = ?, trajet_tc_source = ? WHERE id = ?",
+                     (tc, source, row["id"]))
+        conn.commit()
+        if tc is None and source.startswith("erreur"):
+            echecs += 1
+            if echecs >= 5:
+                break
+            continue
+        echecs = 0
+        enrichir_bien(conn, row["id"], p, avec_reseau=False)
+        faits += tc is not None
+    if lignes:
+        journaliser(conn, f"Transports en commun : {faits} trajet(s) calculé(s) sur {len(lignes)} bien(s) à compléter.")
+    return faits
+
+
 def recalculer_tout(conn, avec_reseau=False):
     """Recalcule frais/critères/score de tous les biens (après un changement de paramètres)."""
     p = parametres.lire(conn)
@@ -402,6 +431,7 @@ def importer(demo_dossier=None):
                 "OR trajet_voiture_source = 'estimation' OR score IS NULL").fetchall()
             for row in a_enrichir:
                 enrichir_bien(conn, row["id"], p)
+            rattraper_transports(conn, p)
             completer_quartiers(conn)
             recalculer_si_reglages_changes(conn, p)
 

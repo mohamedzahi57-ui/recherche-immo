@@ -13,7 +13,7 @@
       {% else %}non configuré (MS_CLIENT_ID dans .env){% endif %}</li>
     <li>{{ '✅' if etat.imap_configure else '⚪' }} IMAP : {{ 'configuré' if etat.imap_configure else 'non configuré (facultatif)' }}</li>
     <li>{{ '✅' if etat.ors else '⚪' }} Trajets voiture OpenRouteService : {{ 'clé présente' if etat.ors else "pas de clé (estimation à vol d'oiseau)" }}</li>
-    <li>{{ '✅' if etat.mobiliteit else '⚪' }} Transports en commun mobiliteit.lu : {{ 'clé présente' if etat.mobiliteit else 'pas de clé (saisie manuelle possible sur la fiche)' }}</li>
+    <li>✅ Transports en commun : Transitous (gratuit, sans clé ; saisie manuelle possible sur la fiche)</li>
   </ul>
 
   {% if etat.graph_configure and not etat.graph_compte %}

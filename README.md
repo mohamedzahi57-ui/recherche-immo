@@ -46,7 +46,7 @@ Chaque étape est **gratuite** et **facultative** : l'application marche déjà 
 | A | Alertes sur atHome.lu, Immotop.lu, Wortimmo.lu (et éventuellement SeLoger/Leboncoin pour la France, Immoweb pour la Belgique), reçues dans Gmail | La source des annonces | Gratuit |
 | B | Un « mot de passe d'application » Gmail (5 minutes) | Lire les alertes dans Gmail | Gratuit |
 | C | Clé OpenRouteService | Vrais temps de trajet en voiture + position plus précise | Gratuit, 2 000 calculs/jour |
-| D | Clé API mobiliteit.lu | Temps de trajet en transports en commun | Gratuit, sur demande par e-mail |
+| D | Rien à faire | Temps de trajet en transports en commun (Transitous) | Gratuit, sans clé |
 | E | (facultatif) Mot de passe de l'application | Protéger l'accès depuis le Wi-Fi | — |
 
 ### A. Les alertes e-mail
@@ -85,8 +85,8 @@ L'application ne peut que **lire** vos e-mails. Elle ne traite que ceux des exp�
 ### C. OpenRouteService (voiture)
 Inscrivez-vous sur https://openrouteservice.org/dev/#/signup, copiez la clé (« API Key ») et collez-la après `ORS_API_KEY=`.
 Comme le service ne connaît pas les bouchons, l'application ajoute **+25 %** pour l'heure de pointe. Ce pourcentage se règle dans Paramètres.
-
-### D. mobiliteit.lu (transports en commun)
+### D. Transports en commun (Transitous)
+Les temps de trajet en bus et train (transfrontaliers compris) sont calculés par Transitous (https://transitous.org), un calculateur d'itinéraires libre et gratuit, sans clé. La clé mobiliteit.lu de l'ATP n'est pas nécessaire : son API ouverte ne donne que les arrêts et les départs en temps réel, pas les itinéraires.
 L'API des transports publics luxembourgeois (horaires des bus et trains, y compris transfrontaliers) est gratuite, mais la clé se demande par e-mail. Les instructions sont sur https://data.public.lu (cherchez « API mobiliteit.lu »). Collez la clé reçue après `MOBILITEIT_API_KEY=`.
 En attendant, vous pouvez saisir le temps de transport à la main sur chaque fiche ; le bouton « Vérifier l'itinéraire » ouvre Google Maps.
 
