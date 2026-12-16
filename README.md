@@ -87,8 +87,7 @@ Inscrivez-vous sur https://openrouteservice.org/dev/#/signup, copiez la clé («
 Comme le service ne connaît pas les bouchons, l'application ajoute **+25 %** pour l'heure de pointe. Ce pourcentage se règle dans Paramètres.
 ### D. Transports en commun (Transitous)
 Les temps de trajet en bus et train (transfrontaliers compris) sont calculés par Transitous (https://transitous.org), un calculateur d'itinéraires libre et gratuit, sans clé. La clé mobiliteit.lu de l'ATP n'est pas nécessaire : son API ouverte ne donne que les arrêts et les départs en temps réel, pas les itinéraires.
-L'API des transports publics luxembourgeois (horaires des bus et trains, y compris transfrontaliers) est gratuite, mais la clé se demande par e-mail. Les instructions sont sur https://data.public.lu (cherchez « API mobiliteit.lu »). Collez la clé reçue après `MOBILITEIT_API_KEY=`.
-En attendant, vous pouvez saisir le temps de transport à la main sur chaque fiche ; le bouton « Vérifier l'itinéraire » ouvre Google Maps.
+Vous pouvez saisir le temps de transport à la main sur chaque fiche ; le bouton « Vérifier l'itinéraire » ouvre Google Maps.
 
 Pour modifier `.env`, faites un clic droit dessus, puis **Ouvrir avec → Bloc-notes**. Enregistrez, puis relancez `lancer.bat`.
 
