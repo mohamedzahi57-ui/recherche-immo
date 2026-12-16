@@ -3,12 +3,12 @@
    mirabelle pour la note de pertinence, qui est le repère visuel de chaque annonce. */
 [hidden] { display: none !important; }
 :root {
-  --fond: #f4eadb; --carte: #fffaf1; --texte: #2e2217; --doux: #7a6651; --bord: #e9d8bf;
+  --fond: #f2d9b6; --carte: #fff3e0; --texte: #2e1d10; --doux: #7c5a3c; --bord: #e6c294;
   --accent: #2f7a4f; --accent-fort: #245f3d; --accent-clair: #e6efd9;
-  --chaud: #c0571f; --chaud-clair: #fbe3cc; --sable: #f1dcbb;
-  --barre: linear-gradient(90deg, #fbe7c8, #f6d3a8); --barre-bord: #e6c08f;
+  --chaud: #b8481a; --chaud-clair: #f9d2ad; --sable: #f4c98f;
+  --barre: linear-gradient(90deg, #f3b27a, #e58a4e); --barre-bord: #c9692f;
   --mirabelle: #f4b400; --rouge: #b42318; --orange: #b54708;
-  --rayon: 14px; --ombre: 0 1px 2px rgba(92, 56, 24, .07), 0 6px 18px rgba(92, 56, 24, .09);
+  --rayon: 14px; --ombre: 0 1px 2px rgba(120, 60, 20, .10), 0 6px 18px rgba(120, 60, 20, .14);
 }
 @media (prefers-color-scheme: dark) {
   :root { --fond: #10161b; --carte: #1a2229; --texte: #e7ecef; --doux: #9aa7b1; --bord: #2b353e;
@@ -30,11 +30,12 @@ h2 { font-size: 1.05rem; margin: 0 0 .7rem; }
          padding: 12px 20px; background: var(--barre); border-bottom: 1px solid var(--barre-bord);
          position: sticky; top: 0; z-index: 10; }
 .logo { font-weight: 800; font-size: 1.1rem; text-decoration: none; color: var(--texte); letter-spacing: -.02em; }
-.logo b { color: var(--chaud); }
+.logo b { color: #7a2e0c; }
+@media (prefers-color-scheme: dark) { .logo b { color: var(--chaud); } }
 nav { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
 nav a { padding: 6px 12px; border-radius: 999px; text-decoration: none; color: var(--texte); font-weight: 600; }
-nav a:hover { background: var(--carte); }
-nav a.actif { color: #fff; background: var(--chaud); }
+nav a:hover { background: rgba(255, 243, 224, .55); }
+nav a.actif { color: var(--chaud); background: var(--carte); }
 
 .flash { background: var(--accent-clair); border-left: 4px solid var(--accent); padding: 10px 12px; border-radius: 8px; margin-bottom: 12px; }
 .flash.rouge, .rouge { color: var(--rouge); }
@@ -106,7 +107,7 @@ h1.resultats { font-size: 1.25rem; margin: 6px 0 14px; }
 /* ---------------------------------------------------------------- Annonces en cartes */
 .annonces { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 20px; align-items: start; }
 .annonce { display: flex; flex-direction: column; background: var(--carte); border-radius: var(--rayon); overflow: hidden;
-           text-decoration: none; color: var(--texte); box-shadow: var(--ombre); border: 1px solid var(--bord); }
+           text-decoration: none; color: var(--texte); box-shadow: var(--ombre); border: 1px solid var(--bord); border-top: 4px solid var(--chaud); }
 .annonce:hover .prix { color: var(--accent); }
 .annonce.hors { opacity: .6; }
 .photo { position: relative; aspect-ratio: 3 / 2; background: var(--accent-clair); overflow: hidden; }
