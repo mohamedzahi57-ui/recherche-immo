@@ -95,13 +95,13 @@
     // Le menu « Où ? » ne montre que les communes du pays choisi
     (() => {
       const pays = document.querySelector('select[name="pays"]'), menu = document.querySelector('select[name="commune"]');
-      const maj = () => {
-        for (const g of menu.querySelectorAll("optgroup")) {
-          const cache = !!pays.value && g.dataset.pays !== pays.value;
-          g.hidden = g.disabled = cache;
-        }
-        const o = menu.selectedOptions[0];
-        if (o && o.parentElement.disabled) menu.value = "";
+      const groupes = [...menu.querySelectorAll("optgroup")];
+      const maj = () => {  // retirés pour de bon : les téléphones ignorent « hidden » dans un menu
+        const choix = menu.value;
+        groupes.forEach(g => g.remove());
+        menu.append(...groupes.filter(g => !pays.value || g.dataset.pays === pays.value));
+        menu.value = choix;
+        if (menu.selectedIndex < 0) menu.value = "";
       };
       pays.addEventListener("change", maj); maj();
     })();

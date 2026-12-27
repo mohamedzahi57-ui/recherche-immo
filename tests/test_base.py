@@ -305,3 +305,14 @@ def test_prefabriquee_et_photo():
     annonces = extraction.extraire_annonces({"html": html, "text": "", "subject": "alerte"})
     assert annonces[0]["photo"] == "https://cdn.pap.fr/photos/abc.jpg"
     assert annonces[0]["prefabrique"] == 1
+
+
+def test_code_postal_francais_prioritaire():
+    from immo import communes
+    f = communes.commune_avec_code_postal
+    assert f("360 €/m² Terrain à bâtir à Rédange (57390) 352 m²") == ("Rédange", "57390")
+    assert f("T3 lumineux proche Luxembourg 65 m² Sud Ouest, Hettange-Grande (57330)") == ("Hettange-Grande", "57330")
+    assert f("Gare-Gambetta-Piemont, Mont-Saint-Martin (54350) Voir l'annonce") == ("Mont-Saint-Martin", "54350")
+    assert f("Appartement à Redange, Luxembourg") == (None, None)
+    c = extraction.analyser_texte("219 000 € T3 proche Luxembourg 65 m² Hettange-Grande (57330)")
+    assert (c["commune"], c["pays"], c["code_postal"]) == ("Hettange-Grande", "FR", "57330")

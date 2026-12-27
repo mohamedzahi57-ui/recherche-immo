@@ -31,6 +31,7 @@ Redange/Attert, Rosport-Mompach
 
 # Communes françaises proches de la frontière luxembourgeoise
 FR = """
+Mexy, Haucourt-Moulaine,
 Audun-le-Tiche, Villerupt, Russange, Ottange, Rédange, Thil, Aumetz, Volmerange-les-Mines, Zoufftgen, Hettange-Grande,
 Entrange, Kanfen, Roussy-le-Village, Évrange, Basse-Rentgen, Haute-Rentgen, Hagen, Mondorff, Puttelange-lès-Thionville,
 Rodemack, Breistroff-la-Grande, Boust, Cattenom, Sierck-les-Bains, Apach, Manderen, Contz-les-Bains, Haute-Kontz,
@@ -85,6 +86,28 @@ for _pays, _bloc in (("FR", FR), ("BE", BE), ("LU", LU)):  # LU en dernier = pri
 # Noms triés du plus long au plus court (pour reconnaître "Esch-sur-Alzette" avant "Esch")
 _NOMS_TRIES = sorted(INDEX.keys(), key=len, reverse=True)
 _MOTS_AMBIGUS = {"esch", "weiler", "ell", "wahl", "thil", "lexy", "hagen", "boust", "fixem"}
+
+
+# « Rédange (57390) » : un code postal lorrain entre parenthèses désigne à coup sûr la commune du bien,
+# même si le titre dit « proche Luxembourg » ou si une commune luxembourgeoise porte le même nom.
+RE_CP_FRANCE = re.compile(r"([^()\d€²|\n]+?)\s*\(((?:54|55|57|88)\d{3})\)")
+_NOMS_FR = {normaliser(n): n for n in _liste(FR)}
+
+
+def commune_avec_code_postal(texte):
+    """« … Gare, Mont-Saint-Martin (54350) » -> ('Mont-Saint-Martin', '54350'), sinon (None, None)."""
+    m = RE_CP_FRANCE.search(texte or "")
+    if not m:
+        return None, None
+    morceau = m.group(1).split(",")[-1].strip()
+    mots = morceau.split()
+    for i in range(len(mots)):  # le plus long nom connu placé juste avant le code postal
+        nom = _NOMS_FR.get(normaliser(" ".join(mots[i:])))
+        if nom:
+            return nom, m.group(2)
+    nom = re.search(r"([A-ZÀ-Ý][\w'’-]*(?: (?:(?:la|le|les|lès|sur|de|du|en|aux) )*[A-ZÀ-Ý][\w'’-]*)*)$",
+                    re.split(r" à ", morceau)[-1])
+    return (nom.group(1), m.group(2)) if nom else (None, None)
 
 
 def trouver_commune(texte):

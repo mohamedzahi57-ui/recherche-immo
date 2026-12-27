@@ -355,6 +355,40 @@ def corriger_communes(conn):
     return corriges
 
 
+def corriger_pays(conn):
+    """Une seule fois : remet en France les biens dont l'annonce donne « Ville (57xxx) » mais classés ailleurs
+    (« Rédange (57390) » prise pour Redange au Luxembourg, « proche Luxembourg »…). Ils seront relocalisés.
+    Les biens dont la commune ou le pays a été corrigé à la main ne sont pas touchés."""
+    if conn.execute("SELECT 1 FROM parametres WHERE cle = '_pays_v1'").fetchone():
+        return 0
+    from . import communes
+    corriges = 0
+    for b in conn.execute("SELECT id, commune, pays, titre, champs_modifies FROM biens").fetchall():
+        if b["pays"] == "FR" and (b["commune"] or "").upper() != b["commune"]:
+            continue  # déjà en France ; on ne reprend que les faux noms du type « AVEC TERRASSE »
+        if {"commune", "pays"} & set((b["champs_modifies"] or "").split(",")):
+            continue
+        a = conn.execute("SELECT texte_brut FROM annonces WHERE bien_id = ? ORDER BY id LIMIT 1", (b["id"],)).fetchone()
+        nom, cp = communes.commune_avec_code_postal(a["texte_brut"] if a else "")
+        if not nom:
+            continue
+        titre = b["titre"] or ""
+        if b["commune"] and titre.endswith(b["commune"]):
+            titre = titre[: -len(b["commune"])] + nom
+        conn.execute("UPDATE biens SET commune = ?, pays = 'FR', code_postal = ?, titre = ?, quartier = NULL, "
+                     "lat = NULL, lon = NULL, distance_frontiere_km = NULL, trajet_voiture_min = NULL, "
+                     "trajet_voiture_source = NULL, "
+                     "trajet_tc_min = CASE WHEN trajet_tc_source = 'manuel' THEN trajet_tc_min END, "
+                     "trajet_tc_source = CASE WHEN trajet_tc_source = 'manuel' THEN 'manuel' END, "
+                     "date_maj = ? WHERE id = ?", (nom, cp, titre, maintenant(), b["id"]))
+        corriges += 1
+    conn.execute("INSERT OR REPLACE INTO parametres(cle, valeur) VALUES ('_pays_v1', 'true')")
+    conn.commit()
+    if corriges:
+        journaliser(conn, f"Pays corrigé : {corriges} bien(s) remis en France et relocalisé(s).")
+    return corriges
+
+
 def completer_quartiers(conn):
     """Quartier des biens de Luxembourg-ville qui n'en ont pas encore (calcul rapide, sans réseau)."""
     for b in conn.execute("SELECT id, commune, titre, description FROM biens WHERE quartier IS NULL").fetchall():
@@ -423,6 +457,7 @@ def importer(demo_dossier=None):
                 conn.execute("INSERT OR REPLACE INTO parametres(cle, valeur) VALUES ('_photos_v1', 'true')")
                 conn.commit()
             corriger_communes(conn)
+            corriger_pays(conn)
             reperer_prefabriquees(conn)
 
             # Enrichissement des biens incomplets (position / trajets manquants)

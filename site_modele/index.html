@@ -56,12 +56,13 @@ const nombre = v => (v === "" || v == null || isNaN(+v)) ? null : +v;
 function majCommunes() {
   const menu = document.querySelector('#app [data-f="commune"]');
   if (!menu) return;
-  for (const g of menu.querySelectorAll("optgroup")) {
-    const cache = !!FILTRES.pays && g.dataset.pays !== FILTRES.pays;
-    g.hidden = g.disabled = cache;
-  }
-  const o = menu.selectedOptions[0];
-  if (o && o.parentElement.disabled) { menu.value = ""; FILTRES.commune = ""; }
+  // On retire vraiment les autres pays du menu : les téléphones ignorent « hidden » dans une liste déroulante.
+  if (!menu.groupes) menu.groupes = [...menu.querySelectorAll("optgroup")];
+  const choix = menu.value;
+  menu.groupes.forEach(g => g.remove());
+  menu.append(...menu.groupes.filter(g => !FILTRES.pays || g.dataset.pays === FILTRES.pays));
+  menu.value = choix;
+  if (menu.selectedIndex < 0) { menu.value = ""; FILTRES.commune = ""; }
 }
 
 function appliquerFiltres() {

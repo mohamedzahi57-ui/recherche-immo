@@ -303,7 +303,12 @@ def analyser_texte(texte, url=""):
         champs["travaux"] = 1
 
     # Commune et pays : dans le texte, puis dans l'URL (souvent "…/esch-sur-alzette/…")
-    nom, pays = communes.trouver_commune(t)
+    nom, code_postal = communes.commune_avec_code_postal(t)
+    if nom:
+        pays = "FR"
+        champs["code_postal"] = code_postal
+    else:
+        nom, pays = communes.trouver_commune(t)
     if not nom and url:
         nom, pays = communes.trouver_commune(re.sub(r"[/_.?=&]", " ", url))
     if nom:
@@ -317,7 +322,7 @@ def analyser_texte(texte, url=""):
         if m:
             champs["commune"] = re.split(r"\s+(?=\d)|\s+(?:EUR|€)", m.group(1))[0].strip(" -.")
     m = re.search(r"\bL-?\s?(\d{4})\b", t)
-    if m:
+    if m and "code_postal" not in champs:
         champs["code_postal"] = "L-" + m.group(1)
         champs.setdefault("pays", "LU")
     return champs
