@@ -107,3 +107,12 @@ def test_lecture_dossier_alertes(monkeypatch, existe):
     monkeypatch.setattr(boite_mail.imaplib, "IMAP4_SSL", Faux)
     monkeypatch.delenv("IMAP_FOLDER", raising=False)
     assert len(boite_mail.lire_imap(datetime.now())) == (2 if existe else 1)
+
+
+def test_lien_google_remis_en_direct():
+    direct = "https://www.republicain-lorrain.fr/Annonce/A-%28B%29.html"
+    google = "https://www.google.com/url?q=https://www.republicain-lorrain.fr/Annonce/A-%2528B%2529.html&source=gmail&ust=1&sa=E"
+    assert encheres.lien_direct(google) == direct
+    assert encheres.lien_direct(direct) == direct
+    lot = encheres.lire_lot('{"encheres":[{"source":"Le Républicain Lorrain","id":"LRL-1","url":"' + google + '"}]}')
+    assert lot[0]["url"] == direct

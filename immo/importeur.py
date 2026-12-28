@@ -511,6 +511,7 @@ def importer(demo_dossier=None):
             corriger_pays(conn)
             reperer_prefabriquees(conn)
             encheres.retirer_ventes_passees(conn)
+            encheres.reparer_liens(conn)
 
             # Enrichissement des biens incomplets (position / trajets manquants)
             a_enrichir = conn.execute(

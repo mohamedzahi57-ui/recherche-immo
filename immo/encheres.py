@@ -13,12 +13,14 @@ Règles propres aux enchères :
 import json
 import re
 from datetime import datetime
+from urllib.parse import parse_qs, urlparse
 
 from . import communes
 
 CHAMPS = ["enchere", "vente_date", "vente_lieu", "visite", "consignation", "contact_vente", "occupation",
           "adresse", "frais_enchere_pct"]
-SOURCES = {"Licitor", "Avoventes", "Enchères publiques", "Krieger", "Notariat.lu"}
+SOURCES = {"Licitor", "Avoventes", "Enchères publiques", "Krieger", "Notariat.lu",
+           "Le Républicain Lorrain"}
 DOMAINES = ("licitor.com", "avoventes.fr", "encheres-publiques.com", "krieger-avocats.lu", "notariat.lu")
 
 # Où regarder soi-même : ces sites n'ont pas d'alerte e-mail connue ou ne couvrent pas tout
@@ -27,8 +29,8 @@ SITES = [
     ("Luxembourg", "Krieger Associates : ventes publiques", "https://www.krieger-avocats.lu/encheres/"),
     ("Meurthe-et-Moselle", "Licitor : tribunal de Val de Briey", "https://www.licitor.com/"),
     ("Meurthe-et-Moselle", "Avoventes : ventes par les avocats", "https://avoventes.fr/"),
-    ("Moselle", "Eurolégales : annonces du Républicain Lorrain",
-     "https://www.eurolegales.com/Recherche/France/lorraine/moselle"),
+    ("Moselle", "Le Républicain Lorrain : adjudications immobilières",
+     "https://www.republicain-lorrain.fr/annonces/recherche?ta=Adjudication&dd=&df=&quoi="),
     ("Moselle", "Notaires d'Alsace-Moselle : adjudications", "https://cir-colmar-metz.notaires.fr/moselle"),
     ("France", "Notaires de France : ventes aux enchères",
      "https://www.immobilier.notaires.fr/fr/vente-aux-encheres-adjudication"),
@@ -146,6 +148,23 @@ def _aujourdhui():
     return datetime.now().strftime("%Y-%m-%d")
 
 
+def lien_direct(url):
+    """Gmail remplace les liens envoyés par « google.com/url?q=… » : on retrouve l'adresse d'origine."""
+    u = urlparse(url or "")
+    if u.netloc in ("www.google.com", "google.com") and u.path == "/url":
+        cible = (parse_qs(u.query).get("q") or [""])[0]
+        if cible.startswith("https://"):
+            return cible
+    return url or ""
+
+
+def reparer_liens(conn):
+    """Remet l'adresse directe sur les ventes déjà enregistrées avec un lien Google."""
+    for a in conn.execute("SELECT id, url FROM annonces WHERE url LIKE 'https://www.google.com/url?%'").fetchall():
+        conn.execute("UPDATE annonces SET url = ? WHERE id = ?", (lien_direct(a["url"]), a["id"]))
+    conn.commit()
+
+
 def retirer_ventes_passees(conn):
     """Le lendemain de la vente, le bien quitte la liste (il reste dans la base)."""
     n = conn.execute("UPDATE biens SET statut = 'retiré', date_retrait = substr(vente_date, 1, 10) "
@@ -165,7 +184,7 @@ def lire_lot(texte):
     textes = {"titre", "commune", "code_postal", "pays", "type_bien", "adresse", "vente_date", "vente_lieu", "visite",
               "contact_vente", "occupation"}
     for e in lot:
-        url = str(e.get("url") or "")
+        url = lien_direct(str(e.get("url") or ""))
         if not url.startswith("https://") or not e.get("source") or not e.get("id"):
             continue
         a = {"source": str(e["source"])[:40], "id_externe": str(e["id"])[:80], "url": url[:600],
