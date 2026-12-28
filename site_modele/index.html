@@ -79,7 +79,7 @@ function appliquerFiltres() {
       && (!commune || (commune.startsWith("q:") ? d.quartier === commune.slice(2)
                        : commune.startsWith("c:") ? d.commune === commune.slice(2)
                        : (d.commune + " " + d.quartier).includes(commune)))
-      && (!f.type || (f.type === "prefab" ? d.prefab === "1" : d.type === f.type))
+      && (!f.type || (f.type === "prefab" ? d.prefab === "1" : f.type === "enchere" ? d.enchere === "1" : d.type === f.type))
       && (!f.pays || d.pays === f.pays)
       && (n("prix_min") == null || (prix != null && prix >= n("prix_min")))
       && (n("prix_max") == null || (prix != null && prix <= n("prix_max")))
@@ -90,6 +90,8 @@ function appliquerFiltres() {
   }
   const k = document.getElementById("constructeurs");
   if (k) k.hidden = f.type !== "prefab" && f.type !== "terrain";
+  const s = document.getElementById("sites-encheres");
+  if (s) s.hidden = f.type !== "enchere";
   document.querySelectorAll("#app [data-type-puce]").forEach(r => { r.checked = r.value === (f.type || ""); });
   const c = document.getElementById("compteur-js");
   if (c) c.textContent = vus;
@@ -97,6 +99,7 @@ function appliquerFiltres() {
   if (vide) {
     vide.hidden = vus > 0;
     vide.textContent = f.type === "prefab" ? vide.dataset.prefab
+      : f.type === "enchere" ? "Aucune vente aux enchères à venir avec ces filtres. Consultez aussi les sites listés ci-dessus."
       : "Aucun bien ne correspond à ces filtres. Élargissez le budget ou la commune, ou effacez les filtres.";
   }
   try { localStorage.setItem("immo_filtres", JSON.stringify(FILTRES)); } catch (e) {}

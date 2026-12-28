@@ -128,7 +128,11 @@ def initialiser():
         colonnes = {r[1] for r in conn.execute("PRAGMA table_info(biens)")}
         if "prefabrique" not in colonnes:
             conn.execute("ALTER TABLE biens ADD COLUMN prefabrique INTEGER")
-        for nom, sql in (("quartier", "TEXT"), ("date_retrait", "TEXT"), ("photo", "TEXT")):
+        for nom, sql in (("quartier", "TEXT"), ("date_retrait", "TEXT"), ("photo", "TEXT"),
+                         ("enchere", "INTEGER DEFAULT 0"), ("vente_date", "TEXT"), ("vente_lieu", "TEXT"),
+                         ("visite", "TEXT"), ("consignation", "REAL"), ("contact_vente", "TEXT"),
+                         ("occupation", "TEXT"), ("adresse", "TEXT"), ("frais_enchere_pct", "REAL"),
+                         ("ecart_sources", "TEXT")):
             if nom not in colonnes:
                 conn.execute(f"ALTER TABLE biens ADD COLUMN {nom} {sql}")
         colonnes = {r[1] for r in conn.execute("PRAGMA table_info(annonces)")}

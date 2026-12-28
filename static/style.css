@@ -177,3 +177,8 @@ h1.resultats { font-size: 1.25rem; margin: 6px 0 14px; }
   .entete-fiche { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+
+/* Ventes aux enchères */
+.ruban.enchere { background: #7b2d26; color: #fff; }
+.vente { margin: 6px 0; line-height: 1.35; }
+.prix small { font-size: .6em; font-weight: 600; }

@@ -16,17 +16,19 @@ from flask import Flask, Response, flash, jsonify, redirect, render_template, re
 
 load_dotenv()  # lit le fichier .env (clés et mots de passe)
 
-from immo import boite_mail, constructeurs, db, frais, importeur, parametres, retraits, score  # noqa: E402
+from immo import boite_mail, constructeurs, db, encheres, frais, importeur, parametres, retraits, score  # noqa: E402
 
 app = Flask(__name__)
 app.jinja_env.globals["constructeurs"] = constructeurs
+app.jinja_env.globals["encheres"] = encheres
+app.jinja_env.filters["date_fr"] = encheres.date_fr
 app.secret_key = os.getenv("FLASK_SECRET", "cle-locale-" + str(os.getpid()))
 DOSSIER_DEMO = os.path.join(os.path.dirname(os.path.abspath(__file__)), "exemples")
 
 TRIS = {
     "score": "score", "prix": "prix", "prix_m2": "prix_m2", "surface": "surface", "chambres": "chambres",
     "voiture": "trajet_voiture_min", "transports": "trajet_tc_min", "cout": "cout_total",
-    "date": "date_ajout", "commune": "commune",
+    "date": "date_ajout", "commune": "commune", "vente": "vente_date",
 }
 CHAMPS_EDITABLES = ["titre", "prix", "surface", "commune", "code_postal", "pays", "type_bien", "etage",
                     "chambres", "garage", "parking", "terrasse", "neuf", "travaux", "plain_pied", "prefabrique",
@@ -94,7 +96,7 @@ def seuil_ancien(p):
 
 @app.template_test("ancienne")
 def est_ancienne(b, seuil):
-    return bool(seuil and b["derniere_vue"] and b["derniere_vue"][:10] < seuil and not b["confirme"]
+    return bool(seuil and b["derniere_vue"] and b["derniere_vue"][:10] < seuil and not b["confirme"] and not ("enchere" in b.keys() and b["enchere"])
                 and b["statut"] != "retiré")
 
 
@@ -113,7 +115,7 @@ def liste():
     if seuil and not f.get("anciennes") and not app.jinja_env.globals.get("statique"):
         # vu seulement par une alerte de plus de N jours, jamais confirmé en ligne (Immotop, SeLoger)
         conditions.append(
-            "NOT (substr((SELECT max(date_reception) FROM annonces a WHERE a.bien_id = b.id), 1, 10) < ? "
+            "NOT (COALESCE(enchere, 0) = 0 AND substr((SELECT max(date_reception) FROM annonces a WHERE a.bien_id = b.id), 1, 10) < ? "
             "AND NOT EXISTS (SELECT 1 FROM annonces a WHERE a.bien_id = b.id AND COALESCE(a.retiree, 0) != 1 "
             "AND a.verifie_le IS NOT NULL))")
         valeurs.append(seuil)
@@ -146,12 +148,14 @@ def liste():
         conditions.append("(garage = 1 OR parking = 1)")
     if f.get("type") == "prefab":  # maison préfabriquée / ossature bois déjà construite
         conditions.append("(prefabrique = 1 AND COALESCE(type_bien, '') != 'terrain')")
+    elif f.get("type") == "enchere":
+        conditions.append("enchere = 1")
     elif f.get("type"):
         conditions.append("type_bien = ?")
         valeurs.append(f["type"])
 
     tri = TRIS.get(f.get("tri", "score"), "score")
-    croissant = f.get("tri", "score") in ("prix", "prix_m2", "voiture", "transports", "cout", "commune")
+    croissant = f.get("tri", "score") in ("prix", "prix_m2", "voiture", "transports", "cout", "commune", "vente")
     ordre = "ASC" if f.get("ordre", "asc" if croissant else "desc") == "asc" else "DESC"
     where = ("WHERE " + " AND ".join(conditions)) if conditions else ""
     with db.connecter() as conn:

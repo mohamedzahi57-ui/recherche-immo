@@ -19,7 +19,7 @@ from urllib.parse import unquote, urlparse, parse_qs
 
 from bs4 import BeautifulSoup
 
-from . import communes
+from . import communes, encheres
 
 # Reconnaissance des liens d'annonces : (nom de la source, motif de l'URL avec l'identifiant)
 MOTIFS_ANNONCES = [
@@ -37,6 +37,12 @@ MOTIFS_ANNONCES = [
     # Notaires : "immobilier.notaires.fr/fr/annonce-immo/vente/maison/caen-14/1731191"
     ("Notaires", re.compile(r"immobilier\.notaires\.fr/(?:\w+/)?annonce-immo/(?:[\w-]+/)*?(\d{6,})", re.I)),
     ("Immoweb", re.compile(r"immoweb\.be/.*?/(\d{6,})", re.I)),
+    # Ventes aux enchères
+    ("Licitor", re.compile(r"licitor\.com/annonce/.*?/(\d{5,})\.html", re.I)),
+    ("Avoventes", re.compile(r"avoventes\.fr/(?:[\w-]+/)*[\w-]*?(\d{3,})", re.I)),
+    ("Enchères publiques", re.compile(r"encheres-publiques\.com/(?:fr/)?encheres/.*?_(\d{4,})", re.I)),
+    ("Krieger", re.compile(r"krieger-avocats\.lu/encheres/detail/(\d+)", re.I)),
+    ("Notaires", re.compile(r"immobilier\.notaires\.fr/(?:\w+/)?(?:annonce|vente)[\w-]*/(?:[\w-]+/)*?(\d{6,})", re.I)),
     ("Zimmo", re.compile(r"zimmo\.be/.*?/([A-Z0-9]{5,})", re.I)),
 ]
 
@@ -98,7 +104,7 @@ def deballer_url(url):
         # URL encodée au milieu du chemin
         m = re.search(r"https?://[^\s\"'<>]+", dec[8:])
         if m and any(k in m.group(0) for k in ("athome", "immotop", "wortimmo", "seloger", "immoweb", "leboncoin",
-                                                 "pap.fr", "notaires.fr")):
+                                                 "pap.fr", "notaires.fr", *encheres.DOMAINES)):
             url = m.group(0)
             continue
         return dec
@@ -208,7 +214,7 @@ def photo_du_bloc(bloc):
     return None
 
 
-def analyser_texte(texte, url=""):
+def analyser_texte(texte, url="", source=""):
     """Analyse le texte d'une vignette d'annonce et retourne un dictionnaire de champs."""
     # ﻿ / ​ : caractères invisibles collés aux mots dans certains e-mails (Immotop)
     t = " ".join(re.sub("[﻿​‌‍]", " ", texte or "").split())
@@ -325,6 +331,7 @@ def analyser_texte(texte, url=""):
     if m and "code_postal" not in champs:
         champs["code_postal"] = "L-" + m.group(1)
         champs.setdefault("pays", "LU")
+    champs.update(encheres.analyser(t, source))   # mise à prix, dates de vente et de visite…
     return champs
 
 
@@ -411,7 +418,7 @@ def extraire_annonces(message):
 
     resultat = []
     for a in annonces.values():
-        a.update(analyser_texte(a["texte"], a["url"]))
+        a.update(analyser_texte(a["texte"], a["url"], a["source"]))
         a["titre"] = _titre(a)
         resultat.append(a)
     return resultat
@@ -440,7 +447,7 @@ def annonce_manuelle(texte, url=""):
         source = "SeLoger Neuf" if "selogerneuf.com" in url else "Ajout manuel"
         ident = "m-" + hashlib.sha1((url or texte).lower().encode("utf-8")).hexdigest()[:12]
     a = {"source": source, "id_externe": ident, "url": url, "texte": texte}
-    a.update(analyser_texte(RE_URL.sub(" ", texte), url))
+    a.update(analyser_texte(RE_URL.sub(" ", texte), url, source))
     a["titre"] = _titre(a)
     return a
 

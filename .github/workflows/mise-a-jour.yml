@@ -1,5 +1,5 @@
 # Version en ligne de l'application, sans le PC.
-# Toutes les 2 heures, GitHub (gratuitement) :
+# Toutes les heures, GitHub (gratuitement) :
 #   1. récupère la base de données chiffrée (branche "donnees") et la déchiffre ;
 #   2. lit les nouvelles alertes e-mail dans Gmail (IMAP, lecture seule) ;
 #   3. fabrique le site de consultation, chiffré par mot de passe ;
@@ -9,7 +9,7 @@ name: Mise à jour des annonces
 
 on:
   schedule:
-    - cron: "17 */2 * * *"
+    - cron: "17 * * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -65,7 +65,7 @@ jobs:
       - name: Vérification des annonces retirées (atHome)
         continue-on-error: true
         timeout-minutes: 15
-        run: python -m immo.retraits 200
+        run: python -m immo.retraits 100
 
       - name: Fabrication du site
         run: python exporter_site.py

@@ -150,3 +150,10 @@ Les alertes n'envoient que les **nouvelles** annonces. Pour une annonce déjà p
   (ajoutez prix et surface dans le message s'ils manquent). Le bien apparaît à la prochaine mise à jour.
 
 L'appli ne visite jamais les sites : elle lit uniquement le texte que vous fournissez.
+
+## 4 quinquies. Ventes aux enchères
+
+- Bouton **Enchères** dans la liste : mise à prix, date de vente, visite, somme à déposer, contact, occupation. Une vente passée disparaît seule.
+- Sources lues dans vos e-mails : Licitor, Avoventes, Enchères publiques, notaires, Krieger. Pour les autres sites, liens dans « Enchères : à savoir et sites à consulter ».
+- Lot envoyé à vous-même : objet **#encheres**, corps `{"encheres": [{"source", "id", "url", "commune", "pays", "prix", "vente_date": "AAAA-MM-JJ HH:MM", …}]}` (voir `immo/encheres.py`).
+- L'appli lit aussi le libellé Gmail **Alertes immo** : un filtre peut y ranger les alertes, hors de la boîte de réception. Ne les mettez pas dans les indésirables.

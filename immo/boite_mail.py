@@ -97,20 +97,29 @@ def imap_configure():
     return all(os.getenv(k) for k in ("IMAP_HOST", "IMAP_USER", "IMAP_PASSWORD"))
 
 
+DOSSIER_ALERTES = "Alertes immo"  # libellé Gmail où un filtre peut ranger les alertes, hors de la boîte de réception
+
+
 def lire_imap(depuis):
-    """Lit les e-mails reçus depuis la date donnée dans le dossier IMAP configuré."""
+    """Lit les e-mails reçus depuis la date donnée : dossier configuré (boîte de réception)
+    et, s'il existe, dossier « Alertes immo ». Un e-mail présent dans les deux n'est traité qu'une fois."""
     hote = os.getenv("IMAP_HOST")
     boite = imaplib.IMAP4_SSL(hote)
     try:
         boite.login(os.getenv("IMAP_USER"), os.getenv("IMAP_PASSWORD"))
-        boite.select(os.getenv("IMAP_FOLDER") or "INBOX", readonly=True)
         critere = depuis.strftime("%d-%b-%Y")
-        _, data = boite.search(None, f'(SINCE "{critere}")')
         messages = []
-        for num in data[0].split():
-            _, contenu = boite.fetch(num, "(RFC822)")
-            if contenu and contenu[0]:
-                messages.append(depuis_rfc822(contenu[0][1], "imap"))
+        for i, dossier in enumerate((os.getenv("IMAP_FOLDER") or "INBOX", DOSSIER_ALERTES)):
+            etat, _ = boite.select(f'"{dossier}"', readonly=True)
+            if etat != "OK":
+                if i == 0:
+                    raise RuntimeError(f"dossier {dossier} introuvable")
+                continue  # le dossier des alertes est facultatif
+            _, data = boite.search(None, f'(SINCE "{critere}")')
+            for num in data[0].split():
+                _, contenu = boite.fetch(num, "(RFC822)")
+                if contenu and contenu[0]:
+                    messages.append(depuis_rfc822(contenu[0][1], "imap"))
         return messages
     finally:
         try:

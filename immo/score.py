@@ -38,6 +38,9 @@ def verifier_criteres(b, p):
     if type_bien == "maison" and p["maison_plain_pied_obligatoire"] and b.get("plain_pied") != 1:
         raisons.append("maison non plain-pied")
 
+    if type_bien == "commerce":
+        raisons.append("immeuble surtout professionnel")
+
     # Trajet
     tmax = p["trajet_max_min"]
     v, tc = b.get("trajet_voiture_min"), b.get("trajet_tc_min")
@@ -105,7 +108,9 @@ def calculer_score(b, p):
 
     # Prix : plein si 30 % sous le maximum ou moins, 0 au maximum
     prix = b.get("prix")
-    if prix:
+    if b.get("enchere"):
+        part = 0.5  # la mise à prix ne dit rien du prix final : points neutres
+    elif prix:
         pmax = p["prix_max_terrain"] if b.get("type_bien") == "terrain" else p["prix_max"]
         part = max(0.0, min(1.0, (pmax - prix) / (0.3 * pmax)))
     else:

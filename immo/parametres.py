@@ -6,6 +6,8 @@ automatiquement à partir de cette liste.
 """
 import json
 
+from . import encheres
+
 # (clé, valeur par défaut, libellé, section, type, aide)
 # types : "int", "float", "bool", "text", "choix:a|b|c"
 DEFINITIONS = [
@@ -64,9 +66,17 @@ DEFINITIONS = [
     ("import_intervalle_heures", 2, "Intervalle entre deux imports (heures)", "Import", "int", ""),
     ("import_jours_historique", 30, "Au premier import, remonter de N jours", "Import", "int", ""),
     ("expediteurs_alertes",
-     "athome.lu,immotop.lu,wortimmo.lu,seloger.com,leboncoin.fr,bienici.com,logic-immo.com,pap.fr,notaires.fr,immoweb.be,zimmo.be",
+     "athome.lu,immotop.lu,wortimmo.lu,seloger.com,leboncoin.fr,bienici.com,logic-immo.com,pap.fr,notaires.fr,immoweb.be,zimmo.be,"
+     "licitor.com,avoventes.fr,encheres-publiques.com,krieger-avocats.lu,notariat.lu",
      "Domaines des expéditeurs d'alertes", "Import", "text",
      "Seuls les e-mails venant de ces domaines sont lus."),
+    # --- Enchères (à vérifier dans le cahier des charges de chaque vente)
+    ("enchere_frais_lu_pct", 15.0, "Enchères Luxembourg : frais estimés (%)", "Enchères", "float",
+     "Vu dans des annonces de 2025 et 2026 : 13 à 17 %."),
+    ("enchere_frais_moselle_pct", 20.0, "Enchères Moselle (57) : frais estimés (%)", "Enchères", "float",
+     "Vu dans une annonce de Metz : forfait de 20 %."),
+    ("enchere_frais_fr_pct", 15.0, "Enchères tribunal (54, 55) : frais estimés (%)", "Enchères", "float",
+     "Estimation prudente : droits, émoluments et frais de poursuite. Demandez le montant exact à l'avocat."),
     # --- Pondération du score (total conseillé = 100)
     ("poids_pays", 10, "Score : pays (LU plein, FR moitié, BE quart)", "Score", "int", ""),
     ("poids_chambres", 20, "Score : chambres (2 = plein, 1 = 40 %)", "Score", "int", ""),
@@ -107,7 +117,7 @@ def lire(conn):
                 pass
     # Sites ajoutés après coup : on les ajoute aussi à une liste déjà enregistrée
     domaines = [d.strip() for d in str(p.get("expediteurs_alertes", "")).split(",") if d.strip()]
-    for d in ("pap.fr", "notaires.fr"):
+    for d in ("pap.fr", "notaires.fr", *encheres.DOMAINES):
         if d not in domaines:
             domaines.append(d)
     p["expediteurs_alertes"] = ",".join(domaines)

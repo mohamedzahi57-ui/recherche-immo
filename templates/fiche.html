@@ -5,11 +5,11 @@
 <div class="entete-fiche{{ '' if b.photo else ' sans-image' }}">
   <div class="photo{{ '' if b.photo else ' vide-photo' }}">
     {% if b.photo %}<img src="{{ b.photo }}" alt="" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('vide-photo');this.remove()">{% endif %}
-    {% if b.prefabrique and b.type_bien != 'terrain' %}<span class="ruban">Préfabriquée</span>{% endif %}
+    {% if b.enchere %}<span class="ruban enchere">Enchère</span>{% elif b.prefabrique and b.type_bien != 'terrain' %}<span class="ruban">Préfabriquée</span>{% endif %}
   </div>
   <div class="infos-cles">
     <div><span class="note s{{ ((b.score or 0)//20)|int }}">{{ b.score|int if b.score is not none else '?' }}</span> <span class="petit">score de pertinence sur 100</span></div>
-    <div class="prix">{{ b.prix|euros }}</div>
+    <div class="prix">{{ b.prix|euros }}{% if b.enchere %} <small>mise à prix</small>{% endif %}</div>
     <h1>{{ b.titre or 'Bien' }} {% if b.demo %}<span class="badge demo">démo</span>{% endif %}</h1>
     <div class="lieu">{{ b.commune or '?' }}{% if b.quartier %} – {{ b.quartier }}{% endif %} {{ b.code_postal or '' }} {% if b.pays %}<span class="pays">{{ b.pays }}</span>{% endif %}</div>
     <div class="chiffres">
@@ -17,11 +17,12 @@
       <div><strong>{{ b.chambres if b.chambres is not none else '?' }}</strong><span>chambres</span></div>
       <div><strong>{{ b.trajet_voiture_min|minutes }}</strong><span>en voiture</span></div>
     </div>
-    <div class="petit">Coût total avec frais : <strong>{{ b.cout_total|euros }}</strong></div>
+    {% if b.enchere %}<div class="vente"><strong>Vente {{ b.vente_date|date_fr if b.vente_date else ': date à confirmer' }}</strong></div>
+    {% else %}<div class="petit">Coût total avec frais : <strong>{{ b.cout_total|euros }}</strong></div>{% endif %}
     {% if annonces %}<a class="bouton" href="{{ annonces[0].url }}" target="_blank" rel="noopener">Voir l'annonce sur {{ annonces[0].source }}</a>{% endif %}
   </div>
 </div>
-{% if b.statut == 'retiré' %}<div class="flash rouge">Annonce retirée du site{% if b.date_retrait %} (constaté le {{ b.date_retrait }}){% endif %} : le bien n'apparaît plus dans la liste.
+{% if b.statut == 'retiré' %}<div class="flash rouge">{% if b.enchere and b.vente_date and b.date_retrait == b.vente_date[:10] %}Vente passée{% else %}Annonce retirée du site{% if b.date_retrait %} (constaté le {{ b.date_retrait }}){% endif %}{% endif %} : le bien n'apparaît plus dans la liste.
   {% if not statique %}<form method="post" action="{{ url_for('remettre', bien_id=b.id) }}" style="display:inline"><button type="submit" class="secondaire">Remettre dans la liste</button></form>{% endif %}</div>{% endif %}
 {% if b is ancienne(seuil_ancien) %}<div class="flash">Ancienne annonce : vue pour la dernière fois le {{ b.derniere_vue[:10] }} et jamais confirmée en ligne. Elle est peut-être vendue ; elle est masquée de la liste.</div>{% endif %}
 {% if b.statut != 'retiré' %}<div class="actions">
@@ -32,7 +33,23 @@
 </div>{% endif %}
 {% if b.hors_criteres %}<div class="flash rouge">Hors critères : {{ b.hors_criteres }}</div>{% endif %}
 
+{% if b.ecart_sources %}<div class="flash rouge">Les sources ne concordent pas : {{ b.ecart_sources }}. Vérifiez auprès du notaire ou de l'avocat.</div>{% endif %}
 <div class="cartes">
+  {% if b.enchere %}<section class="carte">
+    <h2>Vente aux enchères</h2>
+    <dl>
+      <dt>Mise à prix</dt><dd>{{ b.prix|euros if b.prix else 'à consulter dans l\'annonce' }}</dd>
+      <dt>Vente</dt><dd>{{ b.vente_date|date_fr if b.vente_date else '?' }}</dd>
+      <dt>Lieu</dt><dd>{{ b.vente_lieu or '?' }}</dd>
+      <dt>Visite</dt><dd>{{ b.visite|date_fr if b.visite else 'à demander' }}</dd>
+      <dt>Somme à déposer</dt><dd>{{ b.consignation|euros if b.consignation else 'à demander' }}</dd>
+      <dt>Occupation</dt><dd>{{ b.occupation or 'à vérifier' }}</dd>
+      <dt>Adresse</dt><dd>{{ b.adresse or '?' }}</dd>
+      <dt>Contact</dt><dd>{{ b.contact_vente or 'voir l\'annonce' }}</dd>
+    </dl>
+    {% if b.description %}<p>{{ b.description }}</p>{% endif %}
+    <p class="petit">Confirmez toujours la date, la mise à prix et les conditions auprès du notaire ou de l'avocat : une vente peut être reportée ou annulée.</p>
+  </section>{% endif %}
   <section class="carte">
     <h2>Résumé</h2>
     <div class="gros">{{ b.prix|euros }}</div>
@@ -72,7 +89,13 @@
 
   <section class="carte">
     <h2>Coût total</h2>
-    {% if frais %}
+    {% if b.enchere %}{% if b.prix %}
+    <table class="frais">
+      {% for lib, prix, total in encheres.simulation(b, p) %}<tr><td>{{ lib }} ({{ prix|euros }})</td><td>{{ total|euros }}</td></tr>{% endfor %}
+    </table>
+    <p class="petit">Frais estimés à {{ encheres.taux_frais(b, p)|round(1) }} % du prix final{% if not b.frais_enchere_pct %} (estimation générale){% endif %}. Le montant exact est dans le cahier des charges.</p>
+    {% else %}<p>Mise à prix inconnue : voir l'annonce.</p>{% endif %}
+    {% elif frais %}
     <table class="frais">
       <tr><td>Prix du bien</td><td>{{ b.prix|euros }}</td></tr>
       {% for lib, montant in frais.lignes %}

@@ -14,7 +14,7 @@
   {% endfor %}
 {%- endmacro %}
 
-{% set types = [('', 'Tous les biens'), ('maison', 'Maisons'), ('appartement', 'Appartements'), ('prefab', 'Maisons préfabriquées'), ('terrain', 'Terrains')] %}
+{% set types = [('', 'Tous les biens'), ('maison', 'Maisons'), ('appartement', 'Appartements'), ('prefab', 'Maisons préfabriquées'), ('terrain', 'Terrains'), ('enchere', 'Enchères')] %}
 
 {% if statique %}
 {# Version téléphone : les filtres sont appliqués sur l'appareil (voir site_modele/index.html) #}
@@ -30,7 +30,7 @@
     <label class="champ"><span>Budget max (€)</span><input data-f="prix_max" inputmode="numeric" placeholder="500 000"></label>
     <label class="champ"><span>Trier par</span>
       <select data-f="tri">
-        {% for c, n in [('score|1','Les plus pertinents'),('date|1','Les plus récents'),('prix|0','Prix croissant'),('prix|1','Prix décroissant'),('surface|1','Les plus grands'),('prix_m2|0','Prix au m² le plus bas'),('voiture|0','Trajet le plus court'),('cout|0','Coût total le plus bas'),('commune|0','Commune (A → Z)')] %}
+        {% for c, n in [('score|1','Les plus pertinents'),('date|1','Les plus récents'),('prix|0','Prix croissant'),('prix|1','Prix décroissant'),('surface|1','Les plus grands'),('prix_m2|0','Prix au m² le plus bas'),('voiture|0','Trajet le plus court'),('cout|0','Coût total le plus bas'),('vente|0','Enchères : vente la plus proche'),('commune|0','Commune (A → Z)')] %}
         <option value="{{ c }}">{{ n }}</option>{% endfor %}
       </select></label>
   </div>
@@ -63,7 +63,7 @@
     <label class="champ"><span>Budget max (€)</span><input name="prix_max" inputmode="numeric" placeholder="500 000" value="{{ f.get('prix_max','') }}"></label>
     <label class="champ"><span>Trier par</span>
       <select name="tri">
-        {% for c, n in [('score','Les plus pertinents'),('date','Les plus récents'),('prix','Prix'),('prix_m2','Prix au m²'),('surface','Surface'),('chambres','Chambres'),('voiture','Trajet voiture'),('transports','Trajet transports'),('cout','Coût total'),('commune','Commune')] %}
+        {% for c, n in [('score','Les plus pertinents'),('date','Les plus récents'),('prix','Prix'),('prix_m2','Prix au m²'),('surface','Surface'),('chambres','Chambres'),('voiture','Trajet voiture'),('transports','Trajet transports'),('cout','Coût total'),('vente','Enchères : date de vente'),('commune','Commune')] %}
         <option value="{{ c }}" {{ 'selected' if tri == c }}>{{ n }}</option>{% endfor %}
       </select></label>
     <button type="submit" class="chercher">Rechercher</button>
@@ -135,6 +135,18 @@
   <p class="petit">Sélection du {{ c.DATE_SELECTION }} d'après les notes publiques. Tarifs indicatifs hors terrain : demandez toujours un devis détaillé (fondations, raccordements, finitions).</p>
 </details>
 
+<details class="constructeurs" id="sites-encheres" {% if statique or f.get('type') != 'enchere' %}hidden{% endif %}>
+  <summary>Enchères : à savoir et sites à consulter</summary>
+  <ul class="petit">
+    <li>La <strong>mise à prix</strong> est un point de départ : le prix final est souvent bien plus élevé, et des frais s'ajoutent.</li>
+    <li>Il n'y a en général ni délai de rétractation ni condition d'obtention de prêt : faites valider votre financement avant.</li>
+    <li>Au tribunal (54, 55), il faut un avocat pour enchérir. En Moselle et au Luxembourg, la vente passe par un notaire.</li>
+    <li>Un bien « occupé » peut demander du temps et une procédure avant d'y habiter.</li>
+  </ul>
+  <p class="petit">Tous les sites n'envoient pas d'alerte. À regarder de temps en temps :</p>
+  <ul class="petit">{% for zone, nom, lien in encheres.SITES %}<li>{{ zone }} : <a href="{{ lien }}" target="_blank" rel="noopener">{{ nom }}</a></li>{% endfor %}</ul>
+</details>
+
 <h1 class="resultats"><span id="compteur-js">{% if statique %}{{ biens|rejectattr('hors_criteres')|reject('ancienne', seuil_ancien)|list|length }}{% else %}{{ biens|length }}{% endif %}</span> biens à vendre
   <span class="petit">sur {{ nb_total }} reçus</span></h1>
 {% if nb_total == 0 %}<p>Aucun bien pour l'instant. {% if not statique %}Lancez un import depuis la page <a href="{{ url_for('page_import') }}">Import</a> (le mode démo permet d'essayer).{% endif %}</p>{% endif %}
@@ -144,14 +156,14 @@
 {% elif not biens and nb_total %}<p class="vide">{% if f.get('type') == 'prefab' %}{{ message_prefab }}{% else %}Aucun bien ne correspond à ces filtres. Élargissez le budget ou la commune, ou <a href="{{ url_for('liste') }}">effacez les filtres</a>.{% endif %}</p>{% endif %}
 <div class="annonces">
 {% for b in biens %}
-  <a class="annonce {{ 'hors' if b.hors_criteres }}" href="{{ url_for('fiche', bien_id=b.id) }}"{% if statique %} data-score="{{ b.score or 0 }}" data-date="{{ (b.date_ajout or '')|replace('-', '')|replace(' ', '')|replace(':', '') }}" data-commune="{{ (b.commune or '')|lower }}" data-quartier="{{ (b.quartier or '')|lower }}" data-type="{{ b.type_bien or '' }}" data-prefab="{{ 1 if b.prefabrique and b.type_bien != 'terrain' else 0 }}" data-pays="{{ b.pays or '' }}" data-prix="{{ b.prix or '' }}" data-surface="{{ b.surface or '' }}" data-prix_m2="{{ b.prix_m2 or '' }}" data-chambres="{{ b.chambres if b.chambres is not none else '' }}" data-voiture="{{ b.trajet_voiture_min or '' }}" data-transports="{{ b.trajet_tc_min or '' }}" data-cout="{{ b.cout_total or '' }}" data-hors="{{ 1 if b.hors_criteres else 0 }}" data-ancienne="{{ 1 if b is ancienne(seuil_ancien) else 0 }}"{% if b.hors_criteres or b is ancienne(seuil_ancien) %} hidden{% endif %}{% endif %}>
+  <a class="annonce {{ 'hors' if b.hors_criteres }}" href="{{ url_for('fiche', bien_id=b.id) }}"{% if statique %} data-score="{{ b.score or 0 }}" data-date="{{ (b.date_ajout or '')|replace('-', '')|replace(' ', '')|replace(':', '') }}" data-commune="{{ (b.commune or '')|lower }}" data-quartier="{{ (b.quartier or '')|lower }}" data-type="{{ b.type_bien or '' }}" data-prefab="{{ 1 if b.prefabrique and b.type_bien != 'terrain' else 0 }}" data-enchere="{{ 1 if b.enchere else 0 }}" data-vente="{{ (b.vente_date or '')[:10]|replace('-', '') }}" data-pays="{{ b.pays or '' }}" data-prix="{{ b.prix or '' }}" data-surface="{{ b.surface or '' }}" data-prix_m2="{{ b.prix_m2 or '' }}" data-chambres="{{ b.chambres if b.chambres is not none else '' }}" data-voiture="{{ b.trajet_voiture_min or '' }}" data-transports="{{ b.trajet_tc_min or '' }}" data-cout="{{ b.cout_total or '' }}" data-hors="{{ 1 if b.hors_criteres else 0 }}" data-ancienne="{{ 1 if b is ancienne(seuil_ancien) else 0 }}"{% if b.hors_criteres or b is ancienne(seuil_ancien) %} hidden{% endif %}{% endif %}>
     <div class="photo{{ '' if b.photo else ' vide-photo' }}">
       {% if b.photo %}<img src="{{ b.photo }}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('vide-photo');this.remove()">{% endif %}
       <span class="note s{{ ((b.score or 0)//20)|int }}" title="Score de pertinence sur 100">{{ b.score|int if b.score is not none else '?' }}</span>
-      {% if b.prefabrique and b.type_bien != 'terrain' %}<span class="ruban">Préfabriquée</span>{% elif b.neuf %}<span class="ruban">Neuf</span>{% endif %}
+      {% if b.enchere %}<span class="ruban enchere">Enchère</span>{% elif b.prefabrique and b.type_bien != 'terrain' %}<span class="ruban">Préfabriquée</span>{% elif b.neuf %}<span class="ruban">Neuf</span>{% endif %}
     </div>
     <div class="corps">
-      <div class="prix">{{ b.prix|euros }}</div>
+      <div class="prix">{% if b.enchere and not b.prix %}<small>Mise à prix à consulter</small>{% else %}{{ b.prix|euros }}{% if b.enchere %} <small>mise à prix</small>{% endif %}{% endif %}</div>
       <div class="caracs">
         <span>{{ (b.type_bien or 'Bien')|capitalize }}</span>
         {% if b.surface %}<span>{{ b.surface|int }} m²</span>{% endif %}
@@ -159,7 +171,9 @@
         {% if b.prix_m2 %}<span class="doux">{{ b.prix_m2|euros }}/m²</span>{% endif %}
       </div>
       <div class="lieu">{{ b.commune or 'Commune inconnue' }}{% if b.quartier %} – {{ b.quartier }}{% endif %}{% if b.pays %} <span class="pays">{{ b.pays }}</span>{% endif %}</div>
+      {% if b.enchere %}<div class="vente"><strong>Vente {{ b.vente_date|date_fr if b.vente_date else ': date à confirmer' }}</strong>{% if b.visite %}<br>Visite {{ b.visite|date_fr }}{% endif %}</div>{% endif %}
       <div class="atouts">
+        {% if b.occupation == 'occupé' %}<span class="alerte">Occupé</span>{% elif b.occupation %}<span>Libre</span>{% endif %}
         {% if b.garage %}<span>Garage</span>{% elif b.parking %}<span>Parking</span>{% endif %}
         {% if b.terrasse %}<span>Extérieur</span>{% endif %}
         {% if b.plain_pied %}<span>Plain-pied</span>{% endif %}
@@ -170,7 +184,7 @@
       <div class="pied">
         <span title="Trajet en voiture jusqu'au travail">🚗 {{ b.trajet_voiture_min|minutes }}{% if b.trajet_voiture_source == 'estimation' %}*{% endif %}</span>
         <span title="Trajet en transports en commun">🚆 {{ b.trajet_tc_min|minutes }}</span>
-        <span class="cout" title="Prix + frais d'achat">{{ b.cout_total|euros }} <small>frais compris</small></span>
+        <span class="cout" title="Prix + frais d'achat">{% if b.enchere %}{% if b.prix %}{{ b.cout_total|euros }} <small>minimum, frais estimés</small>{% endif %}{% else %}{{ b.cout_total|euros }} <small>frais compris</small>{% endif %}</span>
       </div>
       {% if b.hors_criteres %}<div class="petit rouge">Hors critères : {{ b.hors_criteres }}</div>{% endif %}
     </div>
