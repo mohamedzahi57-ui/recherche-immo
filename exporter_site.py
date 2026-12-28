@@ -28,7 +28,7 @@ load_dotenv()
 os.environ.pop("APP_PASSWORD", None)  # pas d'authentification pour l'export local
 
 import app as application  # noqa: E402
-from immo import chiffrement, db  # noqa: E402
+from immo import chiffrement, controle, db  # noqa: E402
 
 DOSSIER = os.path.dirname(os.path.abspath(__file__))
 SORTIE = os.path.join(DOSSIER, "site")
@@ -46,6 +46,8 @@ def collecter_pages():
     flask_app.jinja_env.globals["statique"] = True
     flask_app.jinja_env.globals["mise_a_jour"] = datetime.now(ZoneInfo("Europe/Luxembourg")).strftime(
         "%d/%m/%Y à %H:%M")
+    with db.connecter() as conn:
+        flask_app.jinja_env.globals["controle_auto"] = controle.resume(conn)
     client = flask_app.test_client()
     pages, a_voir, vues = {}, deque(["/"]), set()
     while a_voir and len(pages) < 20000:

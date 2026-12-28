@@ -138,12 +138,3 @@ def test_allemagne_seulement_aux_encheres():
     assert encheres.libelle_prix(b) == "valeur estimée"
     assert encheres.libelle_prix({"pays": "FR"}) == "mise à prix"
     assert [v for _, v, _ in encheres.simulation(b, p)] == [100000, 140000, 200000]
-
-
-def test_positions_des_communes_allemandes():
-    from immo import communes_de, geo
-    for nom, cp, maxi in (("Ralingen", "54310", 5), ("Trier", "54290", 16), ("Perl", "66706", 5), ("Konz", "54329", 10),
-                          ("Körperich", "54675", 8), ("Mettlach", "66693", 20)):
-        pos = communes_de.position(nom, cp)
-        assert pos and geo.distance_frontiere_km(*pos) <= maxi, (nom, pos)
-    assert communes_de.position("Berlin", "10115") is None

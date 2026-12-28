@@ -2,10 +2,11 @@
 puis calcule pour chaque bien : position, trajets, frais, critères et score."""
 import json
 import os
+import re
 import shutil
 import threading
 
-from . import boite_mail, communes_de, encheres, extraction, frais, geo, parametres, quartiers, retraits, score
+from . import boite_mail, encheres, extraction, frais, geo, localites, parametres, quartiers, retraits, score
 from .db import connecter, journaliser, maintenant
 
 CHAMPS_ANNONCE = ["titre", "prix", "surface", "commune", "code_postal", "pays", "type_bien", "etage",
@@ -97,7 +98,9 @@ def enrichir_bien(conn, bien_id, p, avec_reseau=True):
     b = dict(conn.execute("SELECT * FROM biens WHERE id = ?", (bien_id,)).fetchone())
 
     if b["lat"] is None and b["pays"] == "DE":
-        b["lat"], b["lon"] = communes_de.position(b["commune"], b["code_postal"]) or (None, None)
+        loc = localites.chercher(b["commune"], b["code_postal"], "DE")
+        if loc:
+            b["lat"], b["lon"] = loc["lat"], loc["lon"]
     if avec_reseau and b["lat"] is None and b["commune"]:
         requete = ", ".join(x for x in (b["code_postal"], b["commune"], geo.NOMS_PAYS.get(b["pays"] or "", ""))
                             if x)
@@ -302,8 +305,11 @@ def traiter_messages(conn, messages, p, demo=False, photos_a_completer=False):
             stats["ignores"] += 1
             continue
         annonces = extraction.extraire_annonces(m)
-        if not annonces and any(d in (m["from"] or "").lower() for d in encheres.DOMAINES):
+        if not annonces and any(d in (m["from"] or "").lower() for d in encheres.DOMAINES) \
+                and not re.search(r"inscription|mot de passe|bienvenue", m["subject"] or "", re.I):
             journaliser(conn, f"Alerte enchères sans annonce reconnue : {m['subject']}", "alerte")
+        elif not annonces and re.search(r"nouvelles? annonces?|nouveaux? biens?", m["subject"] or "", re.I):
+            journaliser(conn, f"Alerte sans annonce reconnue : {m['subject']}", "alerte")
         nb = 0
         for a in annonces:
             res = enregistrer_annonce(conn, a, m, demo=demo)
@@ -442,18 +448,6 @@ def corriger_pays(conn):
     return corriges
 
 
-def corriger_positions_allemandes(conn):
-    """Remplace une position douteuse par celle de la table (le trajet est alors recalculé)."""
-    for b in conn.execute("SELECT id, commune, code_postal, lat, lon FROM biens WHERE pays = 'DE'").fetchall():
-        pos = communes_de.position(b["commune"], b["code_postal"])
-        if pos and (b["lat"], b["lon"]) != pos:
-            conn.execute("UPDATE biens SET lat = ?, lon = ?, trajet_voiture_min = NULL, trajet_voiture_source = NULL, "
-                         "trajet_tc_min = CASE WHEN trajet_tc_source = 'manuel' THEN trajet_tc_min END, "
-                         "trajet_tc_source = CASE WHEN trajet_tc_source = 'manuel' THEN 'manuel' END "
-                         "WHERE id = ?", (*pos, b["id"]))
-    conn.commit()
-
-
 def completer_quartiers(conn):
     """Quartier des biens de Luxembourg-ville qui n'en ont pas encore (calcul rapide, sans réseau)."""
     for b in conn.execute("SELECT id, commune, titre, description FROM biens WHERE quartier IS NULL").fetchall():
@@ -500,6 +494,13 @@ def importer(demo_dossier=None):
             if photos_a_completer:
                 depuis = min(depuis, boite_mail.date_depart(None, 30))
 
+            # Une seule fois : relire les alertes Bien'ici, mal comprises avant
+            if not demo_dossier and not conn.execute(
+                    "SELECT 1 FROM parametres WHERE cle = '_bienici_v1'").fetchone():
+                conn.execute("DELETE FROM emails_traites WHERE expediteur LIKE '%bienici%'")
+                conn.execute("INSERT INTO parametres(cle, valeur) VALUES ('_bienici_v1', 'true')")
+                depuis = min(depuis, boite_mail.date_depart(None, 7))
+
             messages = []
             if demo_dossier:
                 messages += boite_mail.lire_dossier_local(demo_dossier)
@@ -526,7 +527,8 @@ def importer(demo_dossier=None):
             reperer_prefabriquees(conn)
             encheres.retirer_ventes_passees(conn)
             encheres.reparer_liens(conn)
-            corriger_positions_allemandes(conn)
+            from . import controle
+            controle.reparer(conn)
 
             # Enrichissement des biens incomplets (position / trajets manquants)
             a_enrichir = conn.execute(

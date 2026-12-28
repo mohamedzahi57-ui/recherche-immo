@@ -19,7 +19,7 @@ from urllib.parse import unquote, urlparse, parse_qs
 
 from bs4 import BeautifulSoup
 
-from . import communes, encheres
+from . import communes, encheres, localites
 
 # Reconnaissance des liens d'annonces : (nom de la source, motif de l'URL avec l'identifiant)
 MOTIFS_ANNONCES = [
@@ -161,6 +161,30 @@ def _cartes_seloger(soup):
         cartes[("SeLoger", "t-" + empreinte)] = {"source": "SeLoger", "id_externe": "t-" + empreinte,
                                                  "url": bouton["href"], "texte": texte}
     return cartes
+
+
+# Bien'ici : liens de suivi illisibles, mais vignettes régulières :
+# « Maison 5 pièces 80 m² 54190 Villerupt 170 000 € … RÉFÉRENCE : 2144051 »
+RE_VIGNETTE_BIENICI = re.compile(
+    r"((?:Appartement|Maison|Terrain|Immeuble|Studio|Loft|Villa|Duplex|Programme)[^€]{0,80}?)\s(\d{5})\s"
+    r"([A-ZÀ-Ý][^\d€]{1,60}?)\s(\d[\d ]{3,10}) ?€.{0,160}?RÉFÉRENCE : (\S+)")
+
+
+def _vignettes_bienici(soup, texte_brut):
+    """Annonces d'une alerte Bien'ici. L'adresse directe vient de la version texte de l'e-mail, sans la partie
+    après « ? » (elle contient votre adresse e-mail)."""
+    texte = " ".join(soup.get_text(" ").replace("\xa0", " ").replace("\u202f", " ").split())
+    vignettes = list(RE_VIGNETTE_BIENICI.finditer(texte))
+    adresses = list(dict.fromkeys(re.findall(r"https://www\.bienici\.com/annonce/[\w%.-]+", texte_brut or "")))
+    res = {}
+    for i, m in enumerate(vignettes):
+        reference = m.group(5)
+        url = next((u for u in adresses if u.lower().endswith(reference.lower())), None) \
+            or (adresses[i] if len(adresses) == len(vignettes) else "https://www.bienici.com/")
+        ident = url.rsplit("/", 1)[1] or "ref-" + reference
+        res[("Bien'ici", ident)] = {"source": "Bien'ici", "id_externe": ident, "url": url,
+                                    "texte": m.group(0), "commune_lue": (m.group(3).strip(), m.group(2))}
+    return res
 
 
 def identifier_annonce(url):
@@ -317,9 +341,14 @@ def analyser_texte(texte, url="", source=""):
         nom, pays = communes.trouver_commune(t)
     if not nom and url:
         nom, pays = communes.trouver_commune(re.sub(r"[/_.?=&]", " ", url))
+    if not nom:
+        nom, code_postal, pays = localites.lire_commune(t)
+        if code_postal:
+            champs["code_postal"] = code_postal
     if nom:
         champs["commune"] = nom
-        champs["pays"] = pays
+        if pays:
+            champs["pays"] = pays
     else:
         # Commune hors de nos listes (ex. Trier, Toul) : on garde le nom, sans pays.
         # La géolocalisation trouvera le pays et le bien sera écarté s'il est trop loin.
@@ -402,6 +431,9 @@ def extraire_annonces(message):
 
         if not annonces and "seloger.com" in html:
             annonces.update(_cartes_seloger(soup))
+        if "bienici.com" in html:
+            annonces = _vignettes_bienici(soup, texte_brut)
+            texte_brut = ""  # la version texte ne donne que des vignettes vides
 
     if not annonces and texte_brut:
         # E-mail en texte simple : on découpe autour de chaque lien
@@ -419,6 +451,9 @@ def extraire_annonces(message):
     resultat = []
     for a in annonces.values():
         a.update(analyser_texte(a["texte"], a["url"], a["source"]))
+        if "commune_lue" in a:
+            a["commune"], a["code_postal"] = a.pop("commune_lue")
+            a["pays"] = "FR"
         a["titre"] = _titre(a)
         resultat.append(a)
     return resultat

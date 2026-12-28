@@ -19,7 +19,7 @@
   <nav>
     <a href="{{ url_for('liste') }}" class="{{ 'actif' if request.endpoint in ('liste','fiche') }}">Biens</a>
     {% if statique %}
-    <span class="petit">Mis à jour le {{ mise_a_jour }}</span>
+    <span class="petit">Mis à jour le {{ mise_a_jour }}{% if controle_auto %} · Contrôle : {{ controle_auto }}{% endif %}</span>
     {% else %}
     <a href="{{ url_for('ajouter') }}" class="{{ 'actif' if request.endpoint == 'ajouter' }}">+ Ajouter</a>
     <a href="{{ url_for('page_import') }}" class="{{ 'actif' if request.endpoint == 'page_import' }}">Import</a>

@@ -1,0 +1,38 @@
+# Veilleur : 30 minutes après chaque mise à jour, vérifie qu'elle a bien eu lieu.
+# Si la dernière date de plus de 75 minutes (retard ou panne), il la relance.
+# Il garde aussi l'automatisation active : GitHub la coupe après 60 jours sans activité.
+name: Veilleur
+
+on:
+  schedule:
+    - cron: "47 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  veilleur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Garder l'automatisation active
+        continue-on-error: true
+        run: |
+          gh api -X PUT "repos/$GH_REPO/actions/workflows/mise-a-jour.yml/enable"
+          gh api -X PUT "repos/$GH_REPO/actions/workflows/controle.yml/enable"
+
+      - name: Relancer si la mise à jour manque
+        run: |
+          derniere=$(gh api "repos/$GH_REPO/branches/donnees" --jq .commit.commit.committer.date)
+          age=$(( ($(date +%s) - $(date -d "$derniere" +%s)) / 60 ))
+          en_cours=$(gh run list --workflow mise-a-jour.yml --limit 5 --json status --jq '[.[] | select(.status != "completed")] | length')
+          echo "Dernière mise à jour réussie il y a $age minutes ; $en_cours en cours."
+          if [ "$age" -gt 75 ] && [ "$en_cours" = 0 ]; then
+            echo "::warning::Mise à jour en retard : relance."
+            gh workflow run mise-a-jour.yml
+          fi

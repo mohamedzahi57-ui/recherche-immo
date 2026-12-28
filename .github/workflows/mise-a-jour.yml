@@ -3,7 +3,9 @@
 #   1. récupère la base de données chiffrée (branche "donnees") et la déchiffre ;
 #   2. lit les nouvelles alertes e-mail dans Gmail (IMAP, lecture seule) ;
 #   3. fabrique le site de consultation, chiffré par mot de passe ;
-#   4. sauvegarde la base (chiffrée) et publie le site sur GitHub Pages.
+#   4. contrôle les annonces et les enchères, et répare ce qui peut l'être (immo/controle.py) ;
+#   5. sauvegarde la base (chiffrée) et publie le site sur GitHub Pages.
+# En cas de panne, rien n'est publié : la dernière version saine reste en ligne et controle.yml relance.
 # Les clés et mots de passe sont des "secrets" GitHub : ils ne sont jamais dans le code.
 name: Mise à jour des annonces
 
@@ -52,23 +54,46 @@ jobs:
       - name: Récupération de la base (chiffrée)
         run: |
           mkdir -p data
-          if git fetch --depth 1 origin donnees; then
-            git show origin/donnees:immo.db.chiffre > data/immo.db.chiffre
-            python -m immo.chiffrement dechiffrer data/immo.db.chiffre data/immo.db
-          else
+          for n in 1 2 3; do
+            if refs=$(git ls-remote --heads origin donnees); then break; fi
+            [ "$n" = 3 ] && { echo "GitHub injoignable : on s'arrête sans toucher à la base."; exit 1; }
+            sleep 20
+          done
+          if [ -z "$refs" ]; then
             echo "Pas encore de base : on part de zéro."
+          else
+            git fetch --depth 1 origin donnees
+            git show origin/donnees:immo.db.chiffre > data/immo.db.chiffre
+            if ! { python -m immo.chiffrement dechiffrer data/immo.db.chiffre data/immo.db && python -m immo.controle base; }; then
+              echo "::warning::Base illisible : on reprend la sauvegarde précédente."
+              rm -f data/immo.db
+              git show origin/donnees:immo.db.precedent.chiffre > data/immo.db.chiffre
+              python -m immo.chiffrement dechiffrer data/immo.db.chiffre data/immo.db
+              python -m immo.controle base
+            fi
+            cp data/immo.db.chiffre data/immo.db.precedent.chiffre
           fi
 
       - name: Import des alertes e-mail
-        run: python -c "from immo import db, importeur; db.initialiser(); print(importeur.importer())"
+        run: |
+          for n in 1 2 3; do
+            python -c "from immo import db, importeur; db.initialiser(); print(importeur.importer())" && exit 0
+            echo "Essai $n raté."; sleep 45
+          done
+          exit 1
 
       - name: Vérification des annonces retirées (atHome)
         continue-on-error: true
         timeout-minutes: 15
         run: python -m immo.retraits 100
 
+      - name: Contrôle et réparation automatiques
+        run: python -m immo.controle
+
       - name: Fabrication du site
-        run: python exporter_site.py
+        run: |
+          python exporter_site.py
+          python -m immo.controle site
 
       - name: Sauvegarde de la base (chiffrée, sans historique)
         env:
@@ -76,10 +101,11 @@ jobs:
         run: |
           python -m immo.chiffrement chiffrer data/immo.db data/immo.db.chiffre
           d=$(mktemp -d)
-          cp data/immo.db.chiffre "$d/"
+          cp data/immo.db.chiffre data/etat.json "$d/"
+          [ -f data/immo.db.precedent.chiffre ] && cp data/immo.db.precedent.chiffre "$d/"
           cd "$d"
           git init -q -b donnees
-          git add immo.db.chiffre
+          git add .
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
               commit -q -m "Base de données (chiffrée)"
           git push -q -f "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" donnees
