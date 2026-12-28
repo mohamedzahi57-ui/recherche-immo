@@ -5,7 +5,7 @@ import os
 import shutil
 import threading
 
-from . import boite_mail, encheres, extraction, frais, geo, parametres, quartiers, retraits, score
+from . import boite_mail, communes_de, encheres, extraction, frais, geo, parametres, quartiers, retraits, score
 from .db import connecter, journaliser, maintenant
 
 CHAMPS_ANNONCE = ["titre", "prix", "surface", "commune", "code_postal", "pays", "type_bien", "etage",
@@ -96,6 +96,8 @@ def enrichir_bien(conn, bien_id, p, avec_reseau=True):
     """Calcule tout ce qui dérive des données du bien et l'enregistre."""
     b = dict(conn.execute("SELECT * FROM biens WHERE id = ?", (bien_id,)).fetchone())
 
+    if b["lat"] is None and b["pays"] == "DE":
+        b["lat"], b["lon"] = communes_de.position(b["commune"], b["code_postal"]) or (None, None)
     if avec_reseau and b["lat"] is None and b["commune"]:
         requete = ", ".join(x for x in (b["code_postal"], b["commune"], geo.NOMS_PAYS.get(b["pays"] or "", ""))
                             if x)
@@ -440,6 +442,18 @@ def corriger_pays(conn):
     return corriges
 
 
+def corriger_positions_allemandes(conn):
+    """Remplace une position douteuse par celle de la table (le trajet est alors recalculé)."""
+    for b in conn.execute("SELECT id, commune, code_postal, lat, lon FROM biens WHERE pays = 'DE'").fetchall():
+        pos = communes_de.position(b["commune"], b["code_postal"])
+        if pos and (b["lat"], b["lon"]) != pos:
+            conn.execute("UPDATE biens SET lat = ?, lon = ?, trajet_voiture_min = NULL, trajet_voiture_source = NULL, "
+                         "trajet_tc_min = CASE WHEN trajet_tc_source = 'manuel' THEN trajet_tc_min END, "
+                         "trajet_tc_source = CASE WHEN trajet_tc_source = 'manuel' THEN 'manuel' END "
+                         "WHERE id = ?", (*pos, b["id"]))
+    conn.commit()
+
+
 def completer_quartiers(conn):
     """Quartier des biens de Luxembourg-ville qui n'en ont pas encore (calcul rapide, sans réseau)."""
     for b in conn.execute("SELECT id, commune, titre, description FROM biens WHERE quartier IS NULL").fetchall():
@@ -512,6 +526,7 @@ def importer(demo_dossier=None):
             reperer_prefabriquees(conn)
             encheres.retirer_ventes_passees(conn)
             encheres.reparer_liens(conn)
+            corriger_positions_allemandes(conn)
 
             # Enrichissement des biens incomplets (position / trajets manquants)
             a_enrichir = conn.execute(
