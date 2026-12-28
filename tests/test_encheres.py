@@ -116,3 +116,13 @@ def test_lien_google_remis_en_direct():
     assert encheres.lien_direct(direct) == direct
     lot = encheres.lire_lot('{"encheres":[{"source":"Le Républicain Lorrain","id":"LRL-1","url":"' + google + '"}]}')
     assert lot[0]["url"] == direct
+
+
+def test_nancy_acceptee_seulement_aux_encheres():
+    p = dict(parametres.DEFAUTS)
+    b = {"pays": "FR", "commune": "Nancy", "prix": 80000, "type_bien": "appartement", "surface": 70, "enchere": 1,
+         "distance_frontiere_km": 80, "trajet_voiture_min": 95}
+    assert score.verifier_criteres(b, p) == []
+    assert len(score.verifier_criteres({**b, "enchere": 0}, p)) == 2
+    assert len(score.verifier_criteres({**b, "commune": "Metz"}, p)) == 2
+    assert score.verifier_criteres({**b, "surface": 30}, p) != []

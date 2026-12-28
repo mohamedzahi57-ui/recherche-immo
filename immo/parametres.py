@@ -71,6 +71,9 @@ DEFINITIONS = [
      "Domaines des expéditeurs d'alertes", "Import", "text",
      "Seuls les e-mails venant de ces domaines sont lus."),
     # --- Enchères (à vérifier dans le cahier des charges de chaque vente)
+    ("encheres_villes", "Nancy", "Enchères : villes acceptées même si elles sont loin", "Enchères", "text",
+     "Séparées par des virgules. Pour ces villes, une vente aux enchères n'est écartée ni par la distance "
+     "à la frontière ni par le temps de trajet."),
     ("enchere_frais_lu_pct", 15.0, "Enchères Luxembourg : frais estimés (%)", "Enchères", "float",
      "Vu dans des annonces de 2025 et 2026 : 13 à 17 %."),
     ("enchere_frais_moselle_pct", 20.0, "Enchères Moselle (57) : frais estimés (%)", "Enchères", "float",

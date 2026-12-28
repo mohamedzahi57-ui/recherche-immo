@@ -7,11 +7,19 @@ Deux choses distinctes :
     Le détail des points est affiché sur la fiche du bien.
 Une information inconnue (ex. garage non mentionné) ne fait pas exclure le bien.
 """
+from . import communes
+
+
+def ville_acceptee(b, p):
+    """Vrai pour une vente aux enchères dans une ville choisie (ex. Nancy) : la distance ne compte pas."""
+    villes = {communes.normaliser(v.strip()) for v in str(p.get("encheres_villes") or "").split(",") if v.strip()}
+    return bool(b.get("enchere")) and communes.normaliser(b.get("commune") or "") in villes
 
 
 def verifier_criteres(b, p):
     """Retourne la liste des raisons pour lesquelles le bien est hors critères."""
     raisons = []
+    loin_accepte = ville_acceptee(b, p)
     pays_actifs = [x.strip().upper() for x in p["pays_actifs"].split(",") if x.strip()]
 
     type_bien = b.get("type_bien")
@@ -21,7 +29,7 @@ def verifier_criteres(b, p):
     if b.get("pays") and b["pays"] not in pays_actifs:
         raisons.append(f"pays {b['pays']} non recherché")
     if b.get("pays") in ("FR", "BE") and b.get("distance_frontiere_km") is not None \
-            and b["distance_frontiere_km"] > p["distance_frontiere_max_km"]:
+            and b["distance_frontiere_km"] > p["distance_frontiere_max_km"] and not loin_accepte:
         raisons.append(f"à {b['distance_frontiere_km']:g} km de la frontière")
     if b.get("chambres") is not None and b["chambres"] < p["chambres_min"]:
         raisons.append(f"{b['chambres']} chambre(s)")
@@ -46,7 +54,7 @@ def verifier_criteres(b, p):
     v, tc = b.get("trajet_voiture_min"), b.get("trajet_tc_min")
     v_ok = v is None or v <= tmax
     tc_ok = tc is None or tc <= tmax
-    regle = p["regle_trajet"]
+    regle = "aucune" if loin_accepte else p["regle_trajet"]
     if regle == "voiture" and not v_ok:
         raisons.append(f"voiture {v:g} min > {tmax} min")
     elif regle == "les_deux" and not (v_ok and tc_ok):
