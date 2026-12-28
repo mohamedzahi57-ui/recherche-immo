@@ -168,7 +168,7 @@ def liste():
         communes = conn.execute(
             "SELECT commune, COALESCE(pays, '') pays FROM biens WHERE commune IS NOT NULL AND commune != '' "
             "AND COALESCE(statut, '') != 'retiré' GROUP BY lower(commune), COALESCE(pays, '') ORDER BY pays = '', "
-            "CASE pays WHEN 'LU' THEN 0 WHEN 'FR' THEN 1 WHEN 'BE' THEN 2 ELSE 3 END, commune").fetchall()
+            "CASE pays WHEN 'LU' THEN 0 WHEN 'FR' THEN 1 WHEN 'BE' THEN 2 WHEN 'DE' THEN 3 ELSE 4 END, commune").fetchall()
         quartiers = [r[0] for r in conn.execute(
             "SELECT DISTINCT quartier FROM biens WHERE quartier IS NOT NULL AND COALESCE(statut, '') != 'retiré' "
             "ORDER BY quartier")]

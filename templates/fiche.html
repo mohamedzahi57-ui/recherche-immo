@@ -9,7 +9,7 @@
   </div>
   <div class="infos-cles">
     <div><span class="note s{{ ((b.score or 0)//20)|int }}">{{ b.score|int if b.score is not none else '?' }}</span> <span class="petit">score de pertinence sur 100</span></div>
-    <div class="prix">{{ b.prix|euros }}{% if b.enchere %} <small>mise à prix</small>{% endif %}</div>
+    <div class="prix">{{ b.prix|euros }}{% if b.enchere %} <small>{{ encheres.libelle_prix(b) }}</small>{% endif %}</div>
     <h1>{{ b.titre or 'Bien' }} {% if b.demo %}<span class="badge demo">démo</span>{% endif %}</h1>
     <div class="lieu">{{ b.commune or '?' }}{% if b.quartier %} – {{ b.quartier }}{% endif %} {{ b.code_postal or '' }} {% if b.pays %}<span class="pays">{{ b.pays }}</span>{% endif %}</div>
     <div class="chiffres">
@@ -38,17 +38,17 @@
   {% if b.enchere %}<section class="carte">
     <h2>Vente aux enchères</h2>
     <dl>
-      <dt>Mise à prix</dt><dd>{{ b.prix|euros if b.prix else 'à consulter dans l\'annonce' }}</dd>
+      <dt>{{ encheres.libelle_prix(b)|capitalize }}</dt><dd>{{ b.prix|euros if b.prix else 'à consulter dans l\'annonce' }}</dd>
       <dt>Vente</dt><dd>{{ b.vente_date|date_fr if b.vente_date else '?' }}</dd>
       <dt>Lieu</dt><dd>{{ b.vente_lieu or '?' }}</dd>
       <dt>Visite</dt><dd>{{ b.visite|date_fr if b.visite else 'à demander' }}</dd>
-      <dt>Somme à déposer</dt><dd>{{ b.consignation|euros if b.consignation else 'à demander' }}</dd>
+      <dt>Somme à déposer</dt><dd>{{ b.consignation|euros if b.consignation else ('environ 10 % de la valeur, à confirmer' if b.pays == 'DE' else 'à demander') }}</dd>
       <dt>Occupation</dt><dd>{{ b.occupation or 'à vérifier' }}</dd>
       <dt>Adresse</dt><dd>{{ b.adresse or '?' }}</dd>
       <dt>Contact</dt><dd>{{ b.contact_vente or 'voir l\'annonce' }}</dd>
     </dl>
     {% if b.description %}<p>{{ b.description }}</p>{% endif %}
-    <p class="petit">Confirmez toujours la date, la mise à prix et les conditions auprès du notaire ou de l'avocat : une vente peut être reportée ou annulée.</p>
+    <p class="petit">Confirmez toujours la date, la mise à prix et les conditions auprès du {{ 'tribunal' if b.pays == 'DE' else 'notaire ou de l\'avocat' }} : une vente peut être reportée ou annulée.</p>
   </section>{% endif %}
   <section class="carte">
     <h2>Résumé</h2>
@@ -65,7 +65,7 @@
       <dt>Terrasse</dt><dd>{{ b.terrasse|oui_non }}</dd>
       <dt>Neuf</dt><dd>{{ b.neuf|oui_non }}</dd>
       <dt>Travaux</dt><dd>{{ b.travaux|oui_non }}</dd>
-      {% if b.pays in ('FR','BE') %}<dt>Distance frontière</dt><dd>{{ b.distance_frontiere_km }} km</dd>{% endif %}
+      {% if b.pays in ('FR','BE','DE') %}<dt>Distance frontière</dt><dd>{{ b.distance_frontiere_km }} km</dd>{% endif %}
     </dl>
   </section>
 
@@ -141,7 +141,7 @@
     <label>Commune <input name="commune" value="{{ b.commune or '' }}"></label>
     <label>Code postal <input name="code_postal" value="{{ b.code_postal or '' }}"></label>
     <label>Pays
-      <select name="pays">{% for c in ['', 'LU', 'FR', 'BE'] %}<option {{ 'selected' if (b.pays or '') == c }}>{{ c }}</option>{% endfor %}</select></label>
+      <select name="pays">{% for c in ['', 'LU', 'FR', 'BE', 'DE'] %}<option {{ 'selected' if (b.pays or '') == c }}>{{ c }}</option>{% endfor %}</select></label>
     <label>Type
       <select name="type_bien">{% for c in ['', 'maison', 'appartement', 'terrain', 'autre'] %}<option {{ 'selected' if (b.type_bien or '') == c }}>{{ c }}</option>{% endfor %}</select></label>
     <label>Étage <input name="etage" value="{{ b.etage or '' }}"></label>

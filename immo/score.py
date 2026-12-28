@@ -26,9 +26,11 @@ def verifier_criteres(b, p):
     pmax = p["prix_max_terrain"] if type_bien == "terrain" else p["prix_max"]
     if b.get("prix") and b["prix"] > pmax:
         raisons.append(f"prix {b['prix']:,.0f} € > {pmax:,} €".replace(",", " "))
+    if b.get("enchere"):  # ex. l'Allemagne : seulement pour les ventes aux enchères
+        pays_actifs += [x.strip().upper() for x in str(p.get("encheres_pays") or "").split(",") if x.strip()]
     if b.get("pays") and b["pays"] not in pays_actifs:
         raisons.append(f"pays {b['pays']} non recherché")
-    if b.get("pays") in ("FR", "BE") and b.get("distance_frontiere_km") is not None \
+    if b.get("pays") in ("FR", "BE", "DE") and b.get("distance_frontiere_km") is not None \
             and b["distance_frontiere_km"] > p["distance_frontiere_max_km"] and not loin_accepte:
         raisons.append(f"à {b['distance_frontiere_km']:g} km de la frontière")
     if b.get("chambres") is not None and b["chambres"] < p["chambres_min"]:
@@ -69,7 +71,7 @@ def calculer_score(b, p):
     detail = []
 
     # Pays (priorité LU > FR > BE)
-    part = {"LU": 1.0, "FR": 0.5, "BE": 0.25}.get(b.get("pays"), 0.0)
+    part = {"LU": 1.0, "FR": 0.5, "BE": 0.25, "DE": 0.25}.get(b.get("pays"), 0.0)
     detail.append(("Pays", p["poids_pays"] * part, p["poids_pays"]))
 
     # Chambres

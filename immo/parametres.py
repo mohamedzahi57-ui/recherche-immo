@@ -27,7 +27,7 @@ DEFINITIONS = [
      "Laisse la place pour construire (ex. maison préfabriquée) dans le budget total."),
     # --- Zone géographique
     ("pays_actifs", "LU,FR,BE", "Pays recherchés (LU,FR,BE)", "Zone", "text", "Ordre = priorité."),
-    ("distance_frontiere_max_km", 25.0, "France/Belgique : distance max à la frontière (km)", "Zone", "float",
+    ("distance_frontiere_max_km", 25.0, "France/Belgique/Allemagne : distance max à la frontière (km)", "Zone", "float",
      "Distance calculée avec un tracé simplifié de la frontière (précision ~1-2 km)."),
     # --- Travail et trajets
     # (l'adresse exacte est enregistrée dans la base, pas dans le code publié)
@@ -74,6 +74,10 @@ DEFINITIONS = [
     ("encheres_villes", "Nancy", "Enchères : villes acceptées même si elles sont loin", "Enchères", "text",
      "Séparées par des virgules. Pour ces villes, une vente aux enchères n'est écartée ni par la distance "
      "à la frontière ni par le temps de trajet."),
+    ("encheres_pays", "DE", "Enchères : pays acceptés en plus (DE = Allemagne)", "Enchères", "text",
+     "Seulement pour les ventes aux enchères. La distance à la frontière et le trajet comptent toujours."),
+    ("enchere_frais_de_pct", 7.5, "Enchères Allemagne : frais estimés (%)", "Enchères", "float",
+     "Impôt d'acquisition (6,5 % en Sarre, 5 % en Rhénanie-Palatinat) et frais du tribunal. À vérifier."),
     ("enchere_frais_lu_pct", 15.0, "Enchères Luxembourg : frais estimés (%)", "Enchères", "float",
      "Vu dans des annonces de 2025 et 2026 : 13 à 17 %."),
     ("enchere_frais_moselle_pct", 20.0, "Enchères Moselle (57) : frais estimés (%)", "Enchères", "float",

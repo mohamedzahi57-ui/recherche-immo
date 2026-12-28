@@ -6,7 +6,7 @@
     <option value="c:luxembourg" {{ 'selected' if valeur == 'c:luxembourg' }}>Luxembourg-ville – tous les quartiers</option>
     {% for q in quartiers %}<option value="q:{{ q|lower }}" {{ 'selected' if valeur == 'q:' ~ q|lower }}>Luxembourg – {{ q }}</option>{% endfor %}
   </optgroup>{% endif %}
-  {% for pays, nom_pays in [('LU', 'Luxembourg'), ('FR', 'France'), ('BE', 'Belgique'), ('', 'Pays inconnu')] %}
+  {% for pays, nom_pays in [('LU', 'Luxembourg'), ('FR', 'France'), ('BE', 'Belgique'), ('DE', 'Allemagne'), ('', 'Pays inconnu')] %}
   {% set groupe = communes|selectattr('pays', 'equalto', pays)|list %}
   {% if groupe %}<optgroup label="{{ nom_pays }}" data-pays="{{ pays }}">
     {% for c in groupe if not (quartiers and c.commune|lower == 'luxembourg') %}<option value="c:{{ c.commune|lower }}" {{ 'selected' if valeur == 'c:' ~ c.commune|lower }}>{{ c.commune }}</option>{% endfor %}
@@ -26,7 +26,7 @@
   <div class="ligne-recherche">
     <label class="champ large"><span>Où ?</span><select data-f="commune">{{ options_communes('') }}</select></label>
     <label class="champ"><span>Pays</span>
-      <select data-f="pays"><option value="">Tous</option><option value="LU">Luxembourg</option><option value="FR">France</option><option value="BE">Belgique</option></select></label>
+      <select data-f="pays"><option value="">Tous</option><option value="LU">Luxembourg</option><option value="FR">France</option><option value="BE">Belgique</option><option value="DE">Allemagne</option></select></label>
     <label class="champ"><span>Budget max (€)</span><input data-f="prix_max" inputmode="numeric" placeholder="500 000"></label>
     <label class="champ"><span>Trier par</span>
       <select data-f="tri">
@@ -57,7 +57,7 @@
     <label class="champ"><span>Pays</span>
       <select name="pays">
         <option value="">Tous</option>
-        {% for c, n in [('LU','Luxembourg'),('FR','France'),('BE','Belgique')] %}
+        {% for c, n in [('LU','Luxembourg'),('FR','France'),('BE','Belgique'),('DE','Allemagne')] %}
         <option value="{{ c }}" {{ 'selected' if f.get('pays') == c }}>{{ n }}</option>{% endfor %}
       </select></label>
     <label class="champ"><span>Budget max (€)</span><input name="prix_max" inputmode="numeric" placeholder="500 000" value="{{ f.get('prix_max','') }}"></label>
@@ -141,6 +141,7 @@
     <li>La <strong>mise à prix</strong> est un point de départ : le prix final est souvent bien plus élevé, et des frais s'ajoutent.</li>
     <li>Il n'y a en général ni délai de rétractation ni condition d'obtention de prêt : faites valider votre financement avant.</li>
     <li>Au tribunal (54, 55), il faut un avocat pour enchérir. En Moselle et au Luxembourg, la vente passe par un notaire.</li>
+    <li>En Allemagne, le montant affiché est la <strong>valeur estimée</strong> par un expert, pas une mise à prix. La vente se fait au tribunal, en allemand ; prévoyez une garantie d'environ 10 % de cette valeur, sans espèces.</li>
     <li>Un bien « occupé » peut demander du temps et une procédure avant d'y habiter.</li>
   </ul>
   <p class="petit">Tous les sites n'envoient pas d'alerte. À regarder de temps en temps :</p>
@@ -163,7 +164,7 @@
       {% if b.enchere %}<span class="ruban enchere">Enchère</span>{% elif b.prefabrique and b.type_bien != 'terrain' %}<span class="ruban">Préfabriquée</span>{% elif b.neuf %}<span class="ruban">Neuf</span>{% endif %}
     </div>
     <div class="corps">
-      <div class="prix">{% if b.enchere and not b.prix %}<small>Mise à prix à consulter</small>{% else %}{{ b.prix|euros }}{% if b.enchere %} <small>mise à prix</small>{% endif %}{% endif %}</div>
+      <div class="prix">{% if b.enchere and not b.prix %}<small>Mise à prix à consulter</small>{% else %}{{ b.prix|euros }}{% if b.enchere %} <small>{{ encheres.libelle_prix(b) }}</small>{% endif %}{% endif %}</div>
       <div class="caracs">
         <span>{{ (b.type_bien or 'Bien')|capitalize }}</span>
         {% if b.surface %}<span>{{ b.surface|int }} m²</span>{% endif %}

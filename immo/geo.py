@@ -42,7 +42,7 @@ FRONTIERE_LU = [
 
 PAYS_ISO = {"lu": "LU", "lux": "LU", "fr": "FR", "fra": "FR", "be": "BE", "bel": "BE",
             "de": "DE", "deu": "DE"}
-NOMS_PAYS = {"LU": "Luxembourg", "FR": "France", "BE": "Belgique"}
+NOMS_PAYS = {"LU": "Luxembourg", "FR": "France", "BE": "Belgique", "DE": "Allemagne"}
 
 
 # ---------------------------------------------------------------- distances

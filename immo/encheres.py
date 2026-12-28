@@ -32,6 +32,8 @@ SITES = [
     ("Moselle", "Le Républicain Lorrain : adjudications immobilières",
      "https://www.republicain-lorrain.fr/annonces/recherche?ta=Adjudication&dd=&df=&quoi="),
     ("Moselle", "Notaires d'Alsace-Moselle : adjudications", "https://cir-colmar-metz.notaires.fr/moselle"),
+    ("Allemagne", "ZVG-Portal : ventes des tribunaux (officiel)", "https://www.zvg-portal.de/"),
+    ("Luxembourg et Allemagne", "ChatHome : ventes forcées", "https://chathome.lu/fr/discover/distressed-radar"),
     ("France", "Notaires de France : ventes aux enchères",
      "https://www.immobilier.notaires.fr/fr/vente-aux-encheres-adjudication"),
 ]
@@ -220,12 +222,19 @@ def date_fr(v):
     return s
 
 
+def libelle_prix(b):
+    """En Allemagne, le montant publié est la valeur estimée par l'expert (Verkehrswert), pas une mise à prix."""
+    return "valeur estimée" if b["pays"] == "DE" else "mise à prix"
+
+
 def taux_frais(b, p):
     """Frais d'adjudication estimés (%) : ceux de l'annonce s'ils sont connus."""
     if b["frais_enchere_pct"]:
         return b["frais_enchere_pct"]
     if b["pays"] == "LU":
         return p["enchere_frais_lu_pct"]
+    if b["pays"] == "DE":
+        return p["enchere_frais_de_pct"]
     if str(b["code_postal"] or "").startswith("57"):
         return p["enchere_frais_moselle_pct"]
     return p["enchere_frais_fr_pct"]
@@ -236,6 +245,10 @@ def simulation(b, p):
     if not b["prix"]:
         return []
     taux = taux_frais(b, p)
+    if b["pays"] == "DE":
+        paliers = [("À 50 % de la valeur", b["prix"] * 0.5), ("À 70 % de la valeur", b["prix"] * 0.7),
+                   ("À la valeur estimée", b["prix"])]
+        return [(lib, v, round(v * (1 + taux / 100))) for lib, v in paliers]
     paliers = [("À la mise à prix", b["prix"])]
     paliers += [(f"Si le prix monte à {n} fois la mise", b["prix"] * n) for n in (2, 3) if b["prix"] * n < p["prix_max"]]
     paliers.append(("À votre budget maximum", p["prix_max"]))

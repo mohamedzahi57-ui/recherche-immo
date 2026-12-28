@@ -126,3 +126,15 @@ def test_nancy_acceptee_seulement_aux_encheres():
     assert len(score.verifier_criteres({**b, "enchere": 0}, p)) == 2
     assert len(score.verifier_criteres({**b, "commune": "Metz"}, p)) == 2
     assert score.verifier_criteres({**b, "surface": 30}, p) != []
+
+
+def test_allemagne_seulement_aux_encheres():
+    p = dict(parametres.DEFAUTS)
+    b = {"pays": "DE", "commune": "Perl", "prix": 200000, "type_bien": "maison", "enchere": 1,
+         "distance_frontiere_km": 3, "trajet_voiture_min": 35, "frais_enchere_pct": None, "code_postal": "66706"}
+    assert score.verifier_criteres(b, p) == []
+    assert score.verifier_criteres({**b, "enchere": 0}, p) == ["pays DE non recherché"]
+    assert score.verifier_criteres({**b, "distance_frontiere_km": 60, "trajet_voiture_min": 80}, p) != []
+    assert encheres.libelle_prix(b) == "valeur estimée"
+    assert encheres.libelle_prix({"pays": "FR"}) == "mise à prix"
+    assert [v for _, v, _ in encheres.simulation(b, p)] == [100000, 140000, 200000]
