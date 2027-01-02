@@ -1,0 +1,15 @@
+{
+ "date": "2027-01-02T20:31:24+01:00",
+ "etat": "A_SURVEILLER",
+ "graves": [],
+ "corrigees": {
+  "positions_corrigees": 1
+ },
+ "restantes": {
+  "sans_commune": 16,
+  "sans_position": 5,
+  "alertes_non_comprises_24h": 1
+ },
+ "biens_visibles": 2796,
+ "encheres_visibles": 13
+}
